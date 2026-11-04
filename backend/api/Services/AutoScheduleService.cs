@@ -322,14 +322,18 @@ namespace Api.Services
             var robots = await robotService.ReadRobotsForInstallation(definition.InstallationCode);
             var robot = robots.FirstOrDefault(r =>
                 r.CurrentInspectionAreaId == definition.InspectionArea.Id
+                && (
+                    definition.RobotMissionId is null
+                    || r.RobotCapabilities?.Contains(RobotCapabilitiesEnum.stored_mission) == true
+                )
             );
             if (robot == null)
             {
-                logger.LogWarning("No robot available for due auto scheduled mission");
+                logger.LogWarning("No compatible robot available for due auto scheduled mission");
                 signalRService.ReportAutoScheduleToSignalR(
                     "AutoScheduleFail",
                     definition.Name,
-                    "No robot available for the auto scheduled mission.",
+                    "No compatible robot available for the auto scheduled mission.",
                     definition.InstallationCode
                 );
                 return null;
@@ -355,6 +359,7 @@ namespace Api.Services
                 MissionId = definition.Id,
                 Name = definition.Name,
                 Robot = robot,
+                RobotMissionId = definition.RobotMissionId,
                 Status = MissionStatus.Queued,
                 CreationTime = now.UtcDateTime,
                 Tasks = [.. definition.Tasks.Select(t => t.ToMissionRunTask())],

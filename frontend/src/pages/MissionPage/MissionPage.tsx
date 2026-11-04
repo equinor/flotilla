@@ -1,6 +1,6 @@
 import { VideoStreamWindow } from 'pages/MissionPage/VideoStream/VideoStreamWindow'
 import { Mission } from 'models/Mission'
-import { useContext, useEffect, useState } from 'react'
+import { ReactNode, useContext, useEffect, useState } from 'react'
 import styled from 'styled-components'
 import { MissionHeader, SimpleMissionHeader } from './MissionHeader/MissionHeader'
 import { Header } from 'components/Header/Header'
@@ -19,6 +19,7 @@ import { MissionRecordings } from './VideoStream/MissionRecordings'
 import { MissionViewSelector } from './MissionViewSelector'
 import type { MissionView } from './MissionViewSelector'
 import { createPlaybackTimestampStore } from './VideoStream/playbackTimestampStore'
+import type { PlaybackTimestampStore } from './VideoStream/playbackTimestampStore'
 import { RecordedRobotMarker } from './MapPosition/RecordedRobotMarker'
 
 const MissionVideoStreamSection = styled(VideoStreamSection)`
@@ -91,11 +92,17 @@ const useMissionSelector = (missionId: string | undefined, lookupInspectionId: s
     return { selectedMission }
 }
 
-const MissionPageWithMission = ({ mission, includeHeader = true }: { mission: Mission; includeHeader: boolean }) => {
-    const canViewHistory = mission.isCompleted || Boolean(mission.endTime)
-    const [selectedView, setSelectedView] = useState<MissionView>(canViewHistory ? 'historic' : 'live')
-    const activeView = canViewHistory ? selectedView : 'live'
-    const [playbackTimestamps] = useState(createPlaybackTimestampStore)
+const MissionInspectionContent = ({
+    mission,
+    activeView,
+    playbackTimestamps,
+    videoSection,
+}: {
+    mission: Mission
+    activeView: MissionView
+    playbackTimestamps: PlaybackTimestampStore
+    videoSection: ReactNode
+}) => {
     const { installation } = useContext(InstallationContext)
     const { useSaraListData } = useInspectionsContext()
     const { data, isPending, isError } = useSaraListData(
@@ -120,6 +127,49 @@ const MissionPageWithMission = ({ mission, includeHeader = true }: { mission: Mi
     })
 
     return (
+        <TaskTableAndMap
+            tasksAndData={taskDataInSelectedMission}
+            plantCode={mission.inspectionArea.plantCode}
+            robot={mission.robot}
+            showLiveRobotPosition={activeView === 'live'}
+            recordedRobotMarker={
+                <RecordedRobotMarker
+                    installationCode={mission.installationCode}
+                    missionId={mission.id}
+                    playbackTimestamps={playbackTimestamps}
+                />
+            }
+        >
+            {videoSection}
+            <MissionResults
+                data={data ?? []}
+                tasks={mission.tasks}
+                isPending={isPending}
+                isError={isError}
+                installationName={installation.name}
+            />
+        </TaskTableAndMap>
+    )
+}
+
+const MissionPageWithMission = ({ mission, includeHeader = true }: { mission: Mission; includeHeader: boolean }) => {
+    const canViewHistory = mission.isCompleted || Boolean(mission.endTime)
+    const [selectedView, setSelectedView] = useState<MissionView>(canViewHistory ? 'historic' : 'live')
+    const activeView = canViewHistory ? selectedView : 'live'
+    const [playbackTimestamps] = useState(createPlaybackTimestampStore)
+    const { installation } = useContext(InstallationContext)
+
+    const videoSection = (
+        <MissionVideoStreamSection>
+            {activeView === 'historic' ? (
+                <MissionRecordings mission={mission} playbackTimestamps={playbackTimestamps} />
+            ) : (
+                <VideoStreamWindow robotId={mission.robot.id} />
+            )}
+        </MissionVideoStreamSection>
+    )
+
+    return (
         <>
             {includeHeader ? <Header installation={installation} /> : <></>}
             <PageBackground>
@@ -130,34 +180,16 @@ const MissionPageWithMission = ({ mission, includeHeader = true }: { mission: Mi
                         canViewHistory={canViewHistory}
                         onSelectView={setSelectedView}
                     />
-                    <TaskTableAndMap
-                        tasksAndData={taskDataInSelectedMission}
-                        plantCode={mission.inspectionArea.plantCode}
-                        robot={mission.robot}
-                        showLiveRobotPosition={activeView === 'live'}
-                        recordedRobotMarker={
-                            <RecordedRobotMarker
-                                installationCode={mission.installationCode}
-                                missionId={mission.id}
-                                playbackTimestamps={playbackTimestamps}
-                            />
-                        }
-                    >
-                        <MissionVideoStreamSection>
-                            {activeView === 'historic' ? (
-                                <MissionRecordings mission={mission} playbackTimestamps={playbackTimestamps} />
-                            ) : (
-                                <VideoStreamWindow robotId={mission.robot.id} />
-                            )}
-                        </MissionVideoStreamSection>
-                        <MissionResults
-                            data={data ?? []}
-                            tasks={mission.tasks}
-                            isPending={isPending}
-                            isError={isError}
-                            installationName={installation.name}
+                    {mission.robotMissionId ? (
+                        videoSection
+                    ) : (
+                        <MissionInspectionContent
+                            mission={mission}
+                            activeView={activeView}
+                            playbackTimestamps={playbackTimestamps}
+                            videoSection={videoSection}
                         />
-                    </TaskTableAndMap>
+                    )}
                 </PageContent>
             </PageBackground>
         </>
