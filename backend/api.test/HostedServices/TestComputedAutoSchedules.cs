@@ -996,6 +996,57 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         Assert.Null(await definitions.ReadById(_definition.Id, accessMode: AccessMode.Write));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoredMissionDispatchRequiresStoredMissionCapability(bool supported)
+    {
+        var schedule = _definition.AutoScheduleFrequency!.SchedulingTimesCETperWeek;
+        await UpdateSchedule([]);
+        _context.ChangeTracker.Clear();
+        _definition = await _definitions.Create(
+            new MissionDefinition
+            {
+                Name = "Stored mission",
+                RobotMissionId = "DiagnosticRoutine",
+                InstallationCode = _definition.InstallationCode,
+                InspectionArea = _definition.InspectionArea,
+                Tasks = [],
+            }
+        );
+        _definition = await UpdateSchedule(schedule);
+        var next = await Next();
+        _context.ChangeTracker.Clear();
+        _robot.RobotCapabilities = supported ? [RobotCapabilitiesEnum.stored_mission] : [];
+        await _scope.ServiceProvider.GetRequiredService<IRobotService>().Update(_robot);
+        _context.ChangeTracker.Clear();
+        _clock.Now = next.ScheduledAt;
+        await Dispatch(next);
+        if (!supported)
+        {
+            Assert.Empty(await _context.MissionRuns.ToListAsync(Token));
+            _signals.Verify(
+                s =>
+                    s.ReportAutoScheduleToSignalR(
+                        "AutoScheduleFail",
+                        _definition.Name,
+                        It.IsAny<string>(),
+                        _definition.InstallationCode
+                    ),
+                Times.Once
+            );
+            _scheduling.VerifyNoOtherCalls();
+            return;
+        }
+        var run = await Persisted();
+        Assert.Equal("DiagnosticRoutine", run.RobotMissionId);
+        Assert.Empty(run.Tasks);
+        _scheduling.Verify(
+            s => s.StartNextMissionRunIfSystemIsAvailable(It.IsAny<Robot>()),
+            Times.Once
+        );
+    }
+
     [Fact]
     public async Task UnsupportedCapabilitiesNeverCreateRunOrSendSuccess()
     {

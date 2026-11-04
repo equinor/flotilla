@@ -17,6 +17,10 @@ namespace Api.Services.Models
         [JsonPropertyName("name")]
         public string? Name { get; set; } = missionRun.Name;
 
+        [JsonPropertyName("robot_mission_id")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? RobotMissionId { get; set; } = missionRun.RobotMissionId;
+
         [JsonPropertyName("tasks")]
         public List<IsarTaskDefinition> Tasks { get; set; } =
         [

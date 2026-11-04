@@ -96,7 +96,7 @@ namespace Api.Controllers.Models
         }
     }
 
-    public struct CreateMissionQuery
+    public struct CreateMissionQuery : IValidatableObject
     {
         public string InstallationCode { get; set; }
 
@@ -104,6 +104,40 @@ namespace Api.Controllers.Models
 
         public bool IsAdHoc { get; set; }
 
+        [MaxLength(200)]
+        public string? RobotMissionId { get; set; }
+
+        public string? InspectionAreaId { get; set; }
+
         public List<TaskQuery> Tasks { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (RobotMissionId is not null)
+            {
+                if (string.IsNullOrWhiteSpace(RobotMissionId))
+                    yield return new ValidationResult(
+                        "RobotMissionId must not be blank.",
+                        [nameof(RobotMissionId)]
+                    );
+                if (Tasks is null || Tasks.Count != 0)
+                    yield return new ValidationResult(
+                        "Robot-stored missions require an empty tasks list.",
+                        [nameof(Tasks)]
+                    );
+                if (string.IsNullOrWhiteSpace(InspectionAreaId))
+                    yield return new ValidationResult(
+                        "Robot-stored missions require an inspection area.",
+                        [nameof(InspectionAreaId)]
+                    );
+            }
+            else if (InspectionAreaId is not null)
+            {
+                yield return new ValidationResult(
+                    "InspectionAreaId is only supported for robot-stored missions.",
+                    [nameof(InspectionAreaId)]
+                );
+            }
+        }
     }
 }
