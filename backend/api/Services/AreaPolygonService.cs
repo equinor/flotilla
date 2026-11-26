@@ -1,5 +1,5 @@
 using Api.Database.Models;
-using Api.Utilities;
+using Clipper2Lib;
 
 namespace Api.Services
 {
@@ -16,9 +16,11 @@ namespace Api.Services
             double zMin,
             double zMax
         );
+
+        public bool DoPolygonsOverlap(AreaPolygon polygonA, AreaPolygon polygonB);
     }
 
-    public class AreaPolygonService() : IAreaPolygonService
+    public class AreaPolygonService : IAreaPolygonService
     {
         public bool MissionTasksAreInsideAreaPolygon(
             List<TaskDefinition> missionTasks,
@@ -82,5 +84,23 @@ namespace Api.Services
 
             return inside;
         }
+
+        public bool DoPolygonsOverlap(AreaPolygon polygonA, AreaPolygon polygonB)
+        {
+            if (polygonA.Positions.Count < 3 || polygonB.Positions.Count < 3)
+                return false;
+
+            if (polygonA.ZMax < polygonB.ZMin || polygonB.ZMax < polygonA.ZMin)
+                return false;
+
+            var subject = new PathsD { ToPathD(polygonA.Positions) };
+            var clip = new PathsD { ToPathD(polygonB.Positions) };
+
+            var intersection = Clipper.Intersect(subject, clip, FillRule.NonZero);
+            return intersection.Count > 0;
+        }
+
+        private static PathD ToPathD(List<PolygonPoint> points) =>
+            [.. points.Select(p => new PointD(p.X, p.Y))];
     }
 }
