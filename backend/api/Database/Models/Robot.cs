@@ -178,6 +178,7 @@ namespace Api.Database.Models
         record_audio,
         take_acoustic_measurement,
         stored_mission,
+        exclusion_polygons,
     }
 
     public enum BatteryState
