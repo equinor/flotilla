@@ -1,4 +1,5 @@
 ﻿using Api.Database.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.Database.Context
 {
@@ -16,6 +17,23 @@ namespace Api.Database.Context
             (new(20184.373f, 5251.362f, 14.392f), new(20185.643f, 5251.3f, 14.716f)),
             (new(20183.297f, 5252.729f, 14.497f), new(20185.643f, 5253.9f, 16.08f)),
             (new(20182.22f, 5254.095f, 14.602f), new(20182.11f, 5255.75f, 15.7f)),
+        ];
+
+        private static readonly (
+            Position RobotPosition,
+            Position TargetPosition
+        )[] kaarstoMappedAreaTaskLocations =
+        [
+            (new(20245.0f, 5098.0f, 10.3f), new(20247.0f, 5100.0f, 11.8f)),
+            (new(20245.0f, 5086.0f, 10.3f), new(20247.5f, 5086.0f, 11.8f)),
+            (new(20245.0f, 5074.0f, 10.3f), new(20247.5f, 5074.0f, 11.8f)),
+            (new(20248.0f, 5062.0f, 10.3f), new(20250.0f, 5060.0f, 11.8f)),
+            (new(20260.0f, 5062.0f, 10.3f), new(20260.0f, 5060.0f, 11.8f)),
+            (new(20273.0f, 5064.0f, 10.3f), new(20273.0f, 5061.5f, 11.8f)),
+            (new(20286.0f, 5066.0f, 10.3f), new(20288.0f, 5064.0f, 11.8f)),
+            (new(20290.0f, 5078.0f, 10.3f), new(20292.5f, 5078.0f, 11.8f)),
+            (new(20288.0f, 5092.0f, 10.3f), new(20290.0f, 5094.0f, 11.8f)),
+            (new(20262.0f, 5092.0f, 10.3f), new(20262.0f, 5094.5f, 11.8f)),
         ];
 
         private static readonly (
@@ -283,7 +301,47 @@ namespace Api.Database.Context
                 }
             }
 
+            foreach (var area in areasWithRobot)
+            {
+                definitions.Add(CreateMultipleImagesWithoutAnalysisMission(area));
+            }
+
             return definitions;
+        }
+
+        private static MissionDefinition CreateMultipleImagesWithoutAnalysisMission(
+            InspectionArea inspectionArea
+        )
+        {
+            var scenario = scenarios.Single(s => s.TagId == "image-no-analysis");
+            var locations =
+                inspectionArea.Name == NorthernLightsInspectionArea
+                    ? northernLightsTaskLocations
+                    : kaarstoMappedAreaTaskLocations;
+
+            var tasks = Enumerable
+                .Range(0, 10)
+                .Select(index =>
+                {
+                    var task = CreateTask(scenario, index + 1);
+                    var location = locations[index % locations.Length];
+                    task.RobotPose = new Pose { Position = new Position(location.RobotPosition) };
+                    task.TargetPosition = new Position(location.TargetPosition);
+                    return task;
+                })
+                .ToList();
+
+            return new MissionDefinition
+            {
+                Id = Guid.NewGuid().ToString(),
+                Name = "Multiple images without analysis",
+                InstallationCode = inspectionArea.Installation.InstallationCode,
+                InspectionArea = inspectionArea,
+                Comment =
+                    "Ten image inspections without analysis spaced across the mapped plant area.",
+                LastSuccessfulRun = null,
+                Tasks = tasks,
+            };
         }
 
         private static MissionDefinition CreateAllTasksFailedMission(InspectionArea inspectionArea)
@@ -420,6 +478,7 @@ namespace Api.Database.Context
         {
             if (context.Installations.Any())
             {
+                AddMissingMissionDefinitions(context);
                 return;
             }
 
@@ -463,6 +522,55 @@ namespace Api.Database.Context
 
             context.SaveChanges();
             context.ChangeTracker.Clear();
+        }
+
+        private static void AddMissingMissionDefinitions(FlotillaDbContext context)
+        {
+            var inspectionAreas = context
+                .InspectionAreas.Include(area => area.Installation)
+                .Include(area => area.Plant)
+                .ToList();
+
+            if (!HasSeededInspectionAreas(inspectionAreas))
+            {
+                return;
+            }
+
+            var existingKeys = context
+                .MissionDefinitions.Select(definition => new
+                {
+                    definition.InstallationCode,
+                    InspectionAreaId = definition.InspectionArea.Id,
+                    definition.Name,
+                })
+                .AsEnumerable()
+                .Select(entry => (entry.InstallationCode, entry.InspectionAreaId, entry.Name))
+                .ToHashSet();
+
+            var missing = GetMissionDefinitions(inspectionAreas)
+                .Where(definition =>
+                    !existingKeys.Contains(
+                        (definition.InstallationCode, definition.InspectionArea.Id, definition.Name)
+                    )
+                )
+                .ToList();
+
+            if (missing.Count == 0)
+            {
+                return;
+            }
+
+            context.MissionDefinitions.AddRange(missing);
+            context.SaveChanges();
+            context.ChangeTracker.Clear();
+        }
+
+        private static bool HasSeededInspectionAreas(List<InspectionArea> inspectionAreas)
+        {
+            var names = inspectionAreas.Select(area => area.Name).ToHashSet();
+            return names.Contains(KaarstoInspectionArea)
+                && names.Contains(KaarstoInspectionAreaWithoutRobot)
+                && names.Contains(NorthernLightsInspectionArea);
         }
     }
 }
