@@ -74,6 +74,7 @@
     "CO2Measurement": "CO2 konsentrasjon",
     "AcousticMeasurement": "Akustisk måling",
     "Camera": "Kamera",
+    "Xam8000GasMeasurement": "Xam8000 gassmåling",
     "Mission camera recordings": "Kameraopptak fra oppdraget",
     "Mission timing unavailable; use individual video controls.": "Tidsinformasjon for oppdraget er utilgjengelig; bruk kontrollene for hver enkelt video.",
     "No inspection task start times available on this timeline.": "Ingen starttidspunkter for inspeksjonsoppgaver er tilgjengelige på denne tidslinjen.",
