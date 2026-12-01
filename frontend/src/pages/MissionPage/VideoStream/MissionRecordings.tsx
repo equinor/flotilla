@@ -41,9 +41,10 @@ const PlaybackControls = styled.div`
 
 interface MissionRecordingsProps {
     mission: Pick<Mission, 'id' | 'installationCode' | 'startTime' | 'endTime' | 'tasks'>
+    onPlaybackTimestampChange: (timestamp: number | undefined) => void
 }
 
-export const MissionRecordings = ({ mission }: MissionRecordingsProps) => {
+export const MissionRecordings = ({ mission, onPlaybackTimestampChange }: MissionRecordingsProps) => {
     const saraApi = useSaraApi()
     const queryClient = useQueryClient()
     const { registerEvent, connectionReady } = useSignalRContext()
@@ -75,6 +76,17 @@ export const MissionRecordings = ({ mission }: MissionRecordingsProps) => {
     const missionStart = getRecordingTimestamp(mission.startTime)
     const missionEnd = getRecordingTimestamp(mission.endTime)
     const isPlaying = playbackClock !== undefined || isVideoPlaying
+    const isForbidden = error instanceof ApiError && error.statusCode === 403
+    const cameras = Object.values(recording?.cameras ?? {})
+    const hasPlayableCamera = !isForbidden && cameras.some((camera) => camera.status === 'Ready')
+    const selectedTimestamp =
+        missionStart !== undefined && missionEnd !== undefined && missionEnd > missionStart
+            ? Math.max(missionStart, Math.min(missionEnd, playbackTimestamp ?? missionStart))
+            : playbackTimestamp
+
+    useEffect(() => {
+        onPlaybackTimestampChange(hasPlayableCamera ? selectedTimestamp : undefined)
+    }, [hasPlayableCamera, onPlaybackTimestampChange, selectedTimestamp])
 
     useEffect(() => {
         if (!connectionReady) return
@@ -147,9 +159,8 @@ export const MissionRecordings = ({ mission }: MissionRecordingsProps) => {
         return () => clearInterval(timer)
     }, [playbackClock, missionEnd])
 
-    if ((error instanceof ApiError && error.statusCode === 403) || (!recording && !error)) return null
+    if (isForbidden || (!recording && !error)) return null
 
-    const cameras = Object.values(recording?.cameras ?? {})
     const interruptionMessage = TranslateText('Recording interruptions detected; some footage may be missing.')
 
     return (
@@ -202,7 +213,7 @@ export const MissionRecordings = ({ mission }: MissionRecordingsProps) => {
                     </Camera>
                 ))}
             </Cameras>
-            {cameras.some((camera) => camera.status === 'Ready') && (
+            {hasPlayableCamera && (
                 <>
                     <RecordingTimeline
                         mission={mission}

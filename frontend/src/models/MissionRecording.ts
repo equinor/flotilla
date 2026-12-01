@@ -1,3 +1,5 @@
+import type { Pose } from './Pose'
+
 export interface CameraRecording {
     cameraId: string
     key: string
@@ -16,6 +18,17 @@ export interface MissionRecordingAccess {
     playbackUrl: string
     downloadUrl: string
     expiresAt: string
+}
+
+interface RecordingPoseSample {
+    receivedAt: string
+    sourceTimestamp?: string | null
+    pose: Pose & { frame: string }
+    mapName?: string | null
+}
+
+export interface MissionRecordingMetadata {
+    poseSamples: RecordingPoseSample[]
 }
 
 export interface RecordingSeekRequest {

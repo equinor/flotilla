@@ -17,6 +17,8 @@ import { RobotWithoutTelemetry } from 'models/Robot'
 import { Pose } from 'models/Pose'
 import { Task } from 'models/Task'
 import { InspectionData } from 'models/InspectionRecord'
+import { RecordedRobotMarker } from './RecordedRobotMarker'
+import type { RecordedMapPose } from '../VideoStream/recordingPose'
 
 export const LeafletTooltipStyles = createGlobalStyle`
     .leaflet-tooltip.circleLabel {
@@ -56,6 +58,7 @@ type PlantMapProps = {
     tasks: Task[]
     robot: RobotWithoutTelemetry
     showLiveRobotPosition: boolean
+    recordedPose?: RecordedMapPose
 }
 
 type MissionDefinitionPlantMapProps = {
@@ -130,7 +133,7 @@ const LiveRobotMarker = ({ map, robot }: { map: L.Map | null; robot: RobotWithou
     return null
 }
 
-export function PlantMap({ plantCode, floorId, tasks, robot, showLiveRobotPosition }: PlantMapProps) {
+export function PlantMap({ plantCode, floorId, tasks, robot, showLiveRobotPosition, recordedPose }: PlantMapProps) {
     const [mapInfo, setMapInfo] = useState<PointillaMapInfo | undefined>(undefined)
     const [map, setMap] = useState<L.Map | null>(null)
     const backendApi = useBackendApi()
@@ -180,6 +183,7 @@ export function PlantMap({ plantCode, floorId, tasks, robot, showLiveRobotPositi
             <LeafletTooltipStyles />
             <StyledMapContainer ref={setMap} attributionControl={false}>
                 {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
+                {mapInfo && !showLiveRobotPosition && recordedPose && <RecordedRobotMarker pose={recordedPose} />}
             </StyledMapContainer>
             <MapCompass />
             {showLiveRobotPosition && <LiveRobotMarker key={robot.id} map={map} robot={robot} />}
