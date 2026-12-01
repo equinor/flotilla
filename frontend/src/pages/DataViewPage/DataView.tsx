@@ -18,7 +18,11 @@ import { InspectionsDialogView } from 'pages/InspectionReportPage/InspectionView
 import { AnalysisResultDialogView } from 'pages/MissionPage/AnalysisResultView'
 import { useSearchParams } from 'react-router'
 import { DataViewTable } from './DataViewTable'
-import { DataViewMapWrapper, StyledDataViewImageCard, StyledTopAlignedImagesSection } from './DataViewComponents'
+import {
+    FlexibleDataViewMapWrapper,
+    StyledDataViewImageCard,
+    StyledTopAlignedImagesSection,
+} from './DataViewComponents'
 import { useInspectionsContext } from 'contexts/InspectionsContext'
 import { AnalysisType } from 'models/MissionDefinition'
 import { InspectionData } from 'models/InspectionRecord'
@@ -148,7 +152,7 @@ const DataViewContent = ({
                             onSelectInspection={(inspectionId) => setSelectedInspectionId(inspectionId)}
                         />
                         {plantCode ? (
-                            <DataViewMapWrapper>
+                            <FlexibleDataViewMapWrapper>
                                 <InspectionsPlantMap
                                     key={selectedInspectionId ?? 'all'}
                                     plantCode={plantCode}
@@ -156,7 +160,7 @@ const DataViewContent = ({
                                     inspections={uniqueTagInspectionData}
                                     onMarkerClick={() => {}}
                                 />
-                            </DataViewMapWrapper>
+                            </FlexibleDataViewMapWrapper>
                         ) : (
                             <></>
                         )}
