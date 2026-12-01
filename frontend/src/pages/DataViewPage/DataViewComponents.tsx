@@ -4,10 +4,18 @@ import { ContentCard } from 'components/Styles/StyledComponents'
 import styled from 'styled-components'
 
 export const DataViewMapWrapper = styled.div`
+    width: 100%;
+    max-width: 500px;
+    min-width: 0;
+
     .leaflet-tooltip.circleLabel {
         padding: 0 4px !important;
         border-radius: 2px !important;
     }
+`
+
+export const FlexibleDataViewMapWrapper = styled(DataViewMapWrapper)`
+    flex: 1 1 min(400px, 100%);
 `
 export const TimeRangeToggle = styled.div`
     display: inline-flex;

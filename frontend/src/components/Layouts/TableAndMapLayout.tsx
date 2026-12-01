@@ -16,9 +16,21 @@ const PrimarySection = styled(ContentCard)`
 const TableAndMap = styled.div`
     display: flex;
     flex-wrap: wrap;
-    align-items: stretch;
+    align-items: flex-start;
     gap: 30px;
     overflow-x: auto;
+`
+
+const TableSlot = styled.div`
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+`
+
+const MapSlot = styled.div`
+    flex: 1 1 min(400px, 100%);
+    max-width: 500px;
+    min-width: 0;
 `
 
 const FullWidthRows = styled.div`
@@ -43,8 +55,8 @@ export const TableAndMapLayout = ({
         <PrimarySection>
             {title}
             <TableAndMap>
-                {table}
-                {map}
+                <TableSlot>{table}</TableSlot>
+                {map && <MapSlot>{map}</MapSlot>}
             </TableAndMap>
         </PrimarySection>
         {children && <FullWidthRows>{children}</FullWidthRows>}

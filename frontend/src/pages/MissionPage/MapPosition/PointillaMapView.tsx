@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react'
 import { PointillaMapInfo } from 'models/PointillaMapInfo'
 import styled, { createGlobalStyle } from 'styled-components'
 import { MapCompass } from 'utils/MapCompass'
-import { phone_width } from 'utils/constants'
 import { getInspectionMarkers, getRobotMarker, getTaskDefinitionMarkers, getTaskMarkers } from './PointillaMapMarkers'
 import { useAllRobotPosesTelemetry, useRobotTelemetry } from 'hooks/useRobotTelemetry'
 import { InspectionArea, PolygonPoint } from 'models/InspectionArea'
@@ -38,22 +37,17 @@ export const LeafletTooltipStyles = createGlobalStyle`
     }
 
 `
-const StyledElements = styled.div`
-    display: flex;
-    flex-direction: columns;
-    align-items: end;
+const MapRoot = styled.div`
+    position: relative;
+    width: 100%;
+    max-width: 500px;
 `
 
 const StyledMapContainer = styled(MapContainer)`
     height: 500px;
-    width: 500px;
+    width: 100%;
     position: relative;
     z-index: 0;
-
-    @media (max-width: ${phone_width}) {
-        height: 500px;
-        width: 300px;
-    }
 `
 
 type PlantMapProps = {
@@ -100,6 +94,18 @@ const setMapOptions = (map: L.Map, info: PointillaMapInfo) => {
 }
 
 const updateIntervalRobotAuraInMS = 50
+
+const useInvalidateMapSize = (map: L.Map | null) => {
+    useEffect(() => {
+        if (!map || typeof ResizeObserver === 'undefined') return
+        const container = map.getContainer()
+        const observer = new ResizeObserver(() => {
+            map.invalidateSize({ animate: false })
+        })
+        observer.observe(container)
+        return () => observer.disconnect()
+    }, [map])
+}
 
 export const useRobotMarkers = (map: L.Map | null, robotPoses: Pose[]) => {
     useEffect(() => {
@@ -161,18 +167,17 @@ export function PlantMap({ plantCode, floorId, tasks, robot }: PlantMapProps) {
         }
     }, [tasks])
 
+    useInvalidateMapSize(map)
     useRobotMarkers(map, robotPose ? [robotPose] : [])
 
     return (
-        <div className="map-root">
-            <StyledElements>
-                <LeafletTooltipStyles />
-                <StyledMapContainer ref={setMap} attributionControl={false}>
-                    {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
-                </StyledMapContainer>
-                <MapCompass />
-            </StyledElements>
-        </div>
+        <MapRoot className="map-root">
+            <LeafletTooltipStyles />
+            <StyledMapContainer ref={setMap} attributionControl={false}>
+                {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
+            </StyledMapContainer>
+            <MapCompass />
+        </MapRoot>
     )
 }
 
@@ -210,16 +215,16 @@ export function MissionDefinitionPlantMap({ plantCode, floorId, tasks }: Mission
         }
     }, [mapInfo])
 
+    useInvalidateMapSize(map)
+
     return (
-        <div className="map-root">
-            <StyledElements>
-                <LeafletTooltipStyles />
-                <StyledMapContainer ref={setMap} attributionControl={false}>
-                    {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
-                </StyledMapContainer>
-                <MapCompass />
-            </StyledElements>
-        </div>
+        <MapRoot className="map-root">
+            <LeafletTooltipStyles />
+            <StyledMapContainer ref={setMap} attributionControl={false}>
+                {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
+            </StyledMapContainer>
+            <MapCompass />
+        </MapRoot>
     )
 }
 
@@ -234,17 +239,16 @@ export function InspectionsPlantMap({
     inspections: InspectionData[]
     onMarkerClick: (markerIndex: number) => void
 }) {
-    const { mapInfo, setMap } = useInspectionsPlantMapData(plantCode, floorId, inspections, onMarkerClick)
+    const { mapInfo, map, setMap } = useInspectionsPlantMapData(plantCode, floorId, inspections, onMarkerClick)
+    useInvalidateMapSize(map)
 
     return (
-        <div className="map-root">
-            <StyledElements>
-                <LeafletTooltipStyles />
-                <StyledMapContainer ref={setMap} attributionControl={false}>
-                    {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
-                </StyledMapContainer>
-            </StyledElements>
-        </div>
+        <MapRoot className="map-root">
+            <LeafletTooltipStyles />
+            <StyledMapContainer ref={setMap} attributionControl={false}>
+                {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
+            </StyledMapContainer>
+        </MapRoot>
     )
 }
 
@@ -334,6 +338,7 @@ export function PlantPolygonMap({ inspectionArea, floorId }: PlantPolygonMapProp
     const robotPoses = robotIdAndPoses
         .filter((idAndPose) => robotIdsInArea.includes(idAndPose.robotId))
         .map((idAndPose) => idAndPose.pose)
+    useInvalidateMapSize(map)
     useRobotMarkers(map, robotPoses)
 
     useEffect(() => {
@@ -347,24 +352,22 @@ export function PlantPolygonMap({ inspectionArea, floorId }: PlantPolygonMapProp
     }, [inspectionArea, mapInfo])
 
     return (
-        <div className="map-root">
-            <StyledElements>
-                <LeafletTooltipStyles />
-                <StyledMapContainer ref={setMap} attributionControl={false}>
-                    {polygon && positions && (
-                        <Polygon
-                            positions={positions}
-                            pathOptions={{
-                                color: 'blue',
-                                fillOpacity: 0.2,
-                                weight: 1,
-                            }}
-                        />
-                    )}
-                    {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
-                </StyledMapContainer>
-                <MapCompass />
-            </StyledElements>
-        </div>
+        <MapRoot className="map-root">
+            <LeafletTooltipStyles />
+            <StyledMapContainer ref={setMap} attributionControl={false}>
+                {polygon && positions && (
+                    <Polygon
+                        positions={positions}
+                        pathOptions={{
+                            color: 'blue',
+                            fillOpacity: 0.2,
+                            weight: 1,
+                        }}
+                    />
+                )}
+                {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
+            </StyledMapContainer>
+            <MapCompass />
+        </MapRoot>
     )
 }
