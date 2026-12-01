@@ -2,7 +2,7 @@ import { Feedback, InspectionData, InspectionRecord, inspectionRecordToInspectio
 import { BackendAPICaller } from './ApiCaller'
 import { handleError } from './ApiError'
 import { AnalysisType } from 'models/MissionDefinition'
-import type { MissionRecording, MissionRecordingAccess } from 'models/MissionRecording'
+import type { MissionRecording, MissionRecordingAccess, MissionRecordingMetadata } from 'models/MissionRecording'
 
 interface PaginatedInspectionRecords {
     items: InspectionRecord[]
@@ -115,6 +115,13 @@ export class SaraApi {
     ): Promise<MissionRecordingAccess> {
         const result = await this.api.GET<MissionRecordingAccess>(
             `api/recordings/${encodeURIComponent(installationCode)}/missions/${encodeURIComponent(missionId)}/cameras/${encodeURIComponent(cameraKey)}/access`
+        )
+        return result.content
+    }
+
+    async getMissionRecordingMetadata(installationCode: string, missionId: string): Promise<MissionRecordingMetadata> {
+        const result = await this.api.GET<MissionRecordingMetadata>(
+            `api/recordings/${encodeURIComponent(installationCode)}/missions/${encodeURIComponent(missionId)}/metadata`
         )
         return result.content
     }

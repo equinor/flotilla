@@ -1,6 +1,6 @@
 import { VideoStreamWindow } from 'pages/MissionPage/VideoStream/VideoStreamWindow'
 import { Mission } from 'models/Mission'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import styled from 'styled-components'
 import { MissionHeader, SimpleMissionHeader } from './MissionHeader/MissionHeader'
 import { Header } from 'components/Header/Header'
@@ -18,6 +18,7 @@ import { groupInspectionsByTask } from 'models/InspectionRecord'
 import { MissionRecordings } from './VideoStream/MissionRecordings'
 import { MissionViewSelector } from './MissionViewSelector'
 import type { MissionView } from './MissionViewSelector'
+import { useRecordingPose } from './VideoStream/useRecordingPose'
 
 const MissionVideoStreamSection = styled(VideoStreamSection)`
     grid-template-columns: minmax(0, 1fr);
@@ -93,6 +94,12 @@ const MissionPageWithMission = ({ mission, includeHeader = true }: { mission: Mi
     const canViewHistory = mission.isCompleted || Boolean(mission.endTime)
     const [selectedView, setSelectedView] = useState<MissionView>(canViewHistory ? 'historic' : 'live')
     const activeView = canViewHistory ? selectedView : 'live'
+    const [recordingTimestamp, setRecordingTimestamp] = useState<number>()
+    const recordedPose = useRecordingPose(
+        mission.installationCode,
+        mission.id,
+        activeView === 'historic' ? recordingTimestamp : undefined
+    )
     const { installation } = useContext(InstallationContext)
     const { useSaraListData } = useInspectionsContext()
     const { data, isPending, isError } = useSaraListData(
@@ -104,17 +111,21 @@ const MissionPageWithMission = ({ mission, includeHeader = true }: { mission: Mi
         null
     )
 
-    const resultsByTask = new Map(
-        groupInspectionsByTask(data ?? []).map((result) => [result.inspection.inspectionId, result])
-    )
-    const taskDataInSelectedMission = mission.tasks.map((t) => {
-        const result = resultsByTask.get(t.id)
-        return {
-            task: t,
-            data: result?.inspection,
-            measurements: result?.measurements ?? [],
-        }
-    })
+    const taskDataInSelectedMission = useMemo(() => {
+        const resultsByTask = new Map(
+            groupInspectionsByTask(data ?? []).map((result) => [result.inspection.inspectionId, result])
+        )
+        return mission.tasks.map((task) => {
+            const result = resultsByTask.get(task.id)
+            return { task, data: result?.inspection, measurements: result?.measurements ?? [] }
+        })
+    }, [data, mission.tasks])
+
+    const selectMissionView = (view: MissionView) => {
+        if (view === activeView) return
+        setRecordingTimestamp(undefined)
+        setSelectedView(view)
+    }
 
     return (
         <>
@@ -125,17 +136,21 @@ const MissionPageWithMission = ({ mission, includeHeader = true }: { mission: Mi
                     <MissionViewSelector
                         activeView={activeView}
                         canViewHistory={canViewHistory}
-                        onSelectView={setSelectedView}
+                        onSelectView={selectMissionView}
                     />
                     <TaskTableAndMap
                         tasksAndData={taskDataInSelectedMission}
                         plantCode={mission.inspectionArea.plantCode}
                         robot={mission.robot}
                         showLiveRobotPosition={activeView === 'live'}
+                        recordedPose={recordedPose}
                     >
                         <MissionVideoStreamSection>
                             {activeView === 'historic' ? (
-                                <MissionRecordings mission={mission} />
+                                <MissionRecordings
+                                    mission={mission}
+                                    onPlaybackTimestampChange={setRecordingTimestamp}
+                                />
                             ) : (
                                 <VideoStreamWindow robotId={mission.robot.id} />
                             )}
