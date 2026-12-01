@@ -55,6 +55,7 @@ type PlantMapProps = {
     floorId: string
     tasks: Task[]
     robot: RobotWithoutTelemetry
+    showLiveRobotPosition: boolean
 }
 
 type MissionDefinitionPlantMapProps = {
@@ -123,10 +124,15 @@ export const useRobotMarkers = (map: L.Map | null, robotPoses: Pose[]) => {
     }, [map, robotPoses])
 }
 
-export function PlantMap({ plantCode, floorId, tasks, robot }: PlantMapProps) {
+const LiveRobotMarker = ({ map, robot }: { map: L.Map | null; robot: RobotWithoutTelemetry }) => {
+    const { robotPose } = useRobotTelemetry(robot)
+    useRobotMarkers(map, robotPose ? [robotPose] : [])
+    return null
+}
+
+export function PlantMap({ plantCode, floorId, tasks, robot, showLiveRobotPosition }: PlantMapProps) {
     const [mapInfo, setMapInfo] = useState<PointillaMapInfo | undefined>(undefined)
     const [map, setMap] = useState<L.Map | null>(null)
-    const { robotPose } = useRobotTelemetry(robot)
     const backendApi = useBackendApi()
 
     const loadMap = async () => {
@@ -168,7 +174,6 @@ export function PlantMap({ plantCode, floorId, tasks, robot }: PlantMapProps) {
     }, [tasks])
 
     useInvalidateMapSize(map)
-    useRobotMarkers(map, robotPose ? [robotPose] : [])
 
     return (
         <MapRoot className="map-root">
@@ -177,6 +182,7 @@ export function PlantMap({ plantCode, floorId, tasks, robot }: PlantMapProps) {
                 {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
             </StyledMapContainer>
             <MapCompass />
+            {showLiveRobotPosition && <LiveRobotMarker key={robot.id} map={map} robot={robot} />}
         </MapRoot>
     )
 }

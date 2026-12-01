@@ -11,6 +11,7 @@ interface TaskTableAndMapProps {
     tasksAndData: TaskAndData[]
     plantCode: string
     robot: RobotWithoutTelemetry
+    showLiveRobotPosition: boolean
     children?: ReactNode
 }
 
@@ -18,7 +19,13 @@ interface MissionDefinitionTaskTableAndMapProps {
     missionDefinition: MissionDefinition
 }
 
-export const TaskTableAndMap = ({ tasksAndData, plantCode, robot, children }: TaskTableAndMapProps) => {
+export const TaskTableAndMap = ({
+    tasksAndData,
+    plantCode,
+    robot,
+    showLiveRobotPosition,
+    children,
+}: TaskTableAndMapProps) => {
     const { TranslateText } = useLanguageContext()
 
     return (
@@ -27,7 +34,13 @@ export const TaskTableAndMap = ({ tasksAndData, plantCode, robot, children }: Ta
             table={<TaskTable tasksAndData={tasksAndData} />}
             map={
                 plantCode && (
-                    <PlantMap plantCode={plantCode} floorId="0" tasks={tasksAndData.map((t) => t.task)} robot={robot} />
+                    <PlantMap
+                        plantCode={plantCode}
+                        floorId="0"
+                        tasks={tasksAndData.map((t) => t.task)}
+                        robot={robot}
+                        showLiveRobotPosition={showLiveRobotPosition}
+                    />
                 )
             }
         >
