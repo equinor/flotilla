@@ -80,14 +80,13 @@ The backend validates access tokens against Microsoft Entra ID by default. `Auth
 
 This is not a way to turn authentication off — issuer, audience, signature, lifetime and roles are validated under either value. An `http://` authority is accepted only in the `Local` and `IntegrationTest` environments and fails at startup anywhere else. Note that the frontend still signs in against Entra ID; only the backend is covered here.
 
-### Dashboard device credentials (backend foundation)
+### Dashboard device credentials
 
-Dashboard devices have a separate, opt-in authentication scheme. This first milestone
-provides credential issuance, inspection of effective installation permissions, and
-revocation. **It does not yet enable the dashboard frontend, business-data endpoints,
-SignalR, or downstream SARA/Pointilla access for devices.** Existing endpoints continue
-using Entra/OIDC bearer authentication; a device credential cannot call them, including
-`POST /submit-feedback`, even though that endpoint accepts the existing `Role.Any` policy.
+Dashboard devices use a separate, opt-in authentication scheme and a browser setup
+page at `/device` (under the frontend base route, if configured). An administrator
+issues a credential scoped to the screen's installations; someone enters it once in
+the screen's browser profile. The dashboard can then reopen without employee sign-in.
+Ordinary users retain their existing Entra sign-in and delegated downstream access.
 
 Apply the `AddDashboardDevices` database migration before enabling
 `DashboardDevices__Enabled=true`. It is **false by default**. With the feature enabled:
@@ -110,36 +109,89 @@ Credentials contain 256 random bits; only their SHA-256 hashes are persisted.
 Authentication reads the database on every request and rejects expired, revoked,
 unknown, or unscoped devices. Revocation blocks subsequent authentication, not an
 already-running request. No cookies, refresh tokens, JWT signing keys, or query-string
-credentials are used. Credential responses are marked `Cache-Control: no-store`.
-Keep the credential in an approved OS-protected store on the display computer, send it
-only over HTTPS, and do not put it in URLs, frontend build configuration, browser
-localStorage, logs, or source control. This is a bearer credential: copying it copies
-access; it is not proof of device compliance or hardware binding.
+credentials are used. Device responses are marked `Cache-Control: no-store`.
+
+The browser-only mode deliberately persists the credential in **localStorage** in
+that browser profile. This is JavaScript-readable, not an OS-protected or hardware-bound
+credential store: an XSS vulnerability, browser extension, copied profile, or someone
+with local access can copy it and obtain the same read access. Use a dedicated managed
+browser profile, restrict device/extension access, choose a bounded expiry, and revoke
+lost screens. Use HTTPS outside isolated local testing. Never put credentials in URLs,
+frontend build configuration, logs, screenshots, or source control. Forgetting the
+credential in one browser does not revoke copies; administrators revoke the server-side
+device record to invalidate all copies.
+
+The enabled device read routes are explicitly selected, not every `GET` or `Role.Any`
+endpoint:
+
+- `GET /installations`, `GET /robots`, `GET /robots/installation-code/{code}`,
+  `GET /robots/{id}`, and `GET /inspectionAreas/installation/{code}`.
+- `GET /missions/definitions`, `GET /missions/definitions/{id}`,
+  `GET /missions/definitions/auto-scheduled`, `GET /missions/runs`, and
+  `GET /missions/runs/{id}`.
+- The three `GET /pointilla/map/...` routes, after checking the plant belongs to an
+  installation readable by the device.
+- SARA inspection list and detail reads under `/dashboard/sara/api/inspection-record`.
+  The list requires one exact `InstallationCode`; ID routes are scoped server-side too.
+
+Robot commands, scheduling mutations, administration, inspection-area updates, SARA
+feedback mutations, media-stream access, and Flotilla's `POST /submit-feedback` are not
+enabled for device credentials. Existing `Role.ReadOnly.<CODE>` claims are reused only
+on the selected routes; they do not enable the separate SARA Observer role in Flotilla.
+
+Device live updates use `/hub/device`, with **LongPolling only** so the bearer is sent
+in a header rather than a WebSocket/SSE URL. SignalR's negotiate/handshake transport
+requests use POST, but expose no robot-control or business mutation methods. Each poll
+is authenticated again. Revocation or expiry rejects the next request; an already
+running poll can finish within its 15-second timeout. Connections join installation
+read groups, never the unscoped interactive-user broadcast group. Ordinary `/hub`
+connections retain their existing transports and write-scoped subscriptions.
 
 Disabling the feature rejects all device authentication and hides the management
 endpoints from authenticated administrators. Device credentials are deliberately not
-registered as a fallback to ordinary JWT authentication. Future read endpoints must
-explicitly opt in to the `DashboardDevice` scheme and enforce their resource's
+registered as a fallback to ordinary JWT authentication. Additional read endpoints must
+explicitly opt in with `DashboardRead` and enforce their resource's
 installation scope; do not enable this scheme globally on `Role.Any`.
 
-#### Downstream application-permission prerequisites
+#### Downstream application access and rollout
 
 The device identity is local to Flotilla. It must not be sent to SARA, Pointilla, or
-Entra as though it were an Entra token. Future device read endpoints need a separate
-application-authenticated downstream call, after checking the device's exact allowed
-installation. Preserve delegated-user calls for normal users.
+Entra as though it were an Entra token. Device read endpoints acquire a backend
+application token through `IDownstreamApi.CallApiForAppAsync`, after checking local
+device scope. They do not fall back to delegated-user access or forward arbitrary
+URLs, methods, headers, or installation-scope values from the browser.
+
+Configure these independently from the ordinary delegated `Pointilla` settings:
+
+```text
+DashboardDevices__Sara__BaseUrl=https://<approved-sara-api>/
+DashboardDevices__Sara__Scopes__0=<verified-sara-identifier-uri>/.default
+DashboardDevices__Pointilla__BaseUrl=https://<approved-pointilla-api>/
+DashboardDevices__Pointilla__Scopes__0=<verified-pointilla-application-scope>
+```
+
+Missing/invalid application configuration returns 503; downstream access failures
+return an error, not empty successful dashboard data. HTTP API URLs are accepted only
+in `Local` and `IntegrationTest`. The existing backend workload identity or explicitly
+configured local client credentials perform token acquisition; no Entra client secret
+is stored in the browser.
 
 - **SARA:** reuse the existing installation-scoped `Role.Observer.<CODE>` roles.
   Their analysis-feedback permissions are accepted for this use case; these are not
-  strictly read-only roles. No new SARA role or authorization policy is needed.
+  strictly read-only roles. No new SARA role is needed.
   Verify app-only Observer behavior against the deployed API, enable `Application`
   membership on the approved existing roles while preserving their `User` membership
   and role IDs, and assign only approved installations to the backend service
   principal. Confirm the resource identifier URI and use its `/.default` scope, not a
-  delegated scope. SARA's installation query parameter is a filter, not a substitute
-  for Flotilla's device authorization. Returned SAS image links have their own lifetime
-  and are not revoked by revoking a device credential. This foundation does not yet
-  expose analysis feedback to devices; accepting that downstream permission does not
+  delegated scope. Deploy the companion SARA `InstallationScope` support first:
+  Flotilla supplies its verified device installations as repeated query values.
+  SARA narrows both outer records and all-linked nested analyses before pagination
+  and generating SAS URLs, even when the backend app has broader grants. Flotilla
+  rejects successful responses without the exact `X-Inspection-Installation-Scope`
+  acknowledgement, so older SARA deployments fail closed rather than silently ignoring
+  scope. The existing substring `InstallationCode` filter alone is not authorization.
+  Returned SAS image links have their own lifetime and are not revoked by revoking a
+  device credential. The proxy does not expose analysis feedback; accepting that downstream permission does not
   enable Flotilla's separate Teams-feedback endpoint or any robot commands.
 - **Infrastructure:** the companion role-provisioning changes in
   `equinor/robotics-infrastructure/automation/appRegistration` support explicit
@@ -149,7 +201,7 @@ installation. Preserve delegated-user calls for normal users.
   grants as Entra application permissions are additive.
 - **Pointilla:** application-read support, the correct API registration, role values,
   resource identifier URI/audience, and consent authority still need owner confirmation.
-  Flotilla currently calls POMAS with a delegated `access_as_user` scope. Do not
+  Ordinary-user Flotilla calls POMAS with a delegated `access_as_user` scope. Do not
   substitute a Pointilla frontend/BFF registration or blindly change that scope to
   `/.default`.
 
@@ -159,10 +211,27 @@ uses the `robotics` Kubernetes service account across multiple workloads, so an 
 grant is not necessarily isolated to the backend alone. Neither this feature flag nor
 the companion code changes create or verify live Entra grants.
 
-Before enabling actual dashboard reads, verify application tokens against the deployed
-APIs, out-of-installation and unauthorized mutation denials, frontend credential handling, and
-read-authorized SignalR subscriptions and revocation. Keep device dashboard access
-unavailable until those prerequisites are met.
+Before production rollout, verify application tokens against the deployed APIs,
+out-of-installation and unauthorized mutation denials, browser credential handling,
+and live updates/revocation. A local OIDC issuer and explicit local map fixtures can
+exercise the browser/backend flow, but cannot verify production Entra grants,
+Pointilla application support, or organizational approval of browser credential storage.
+
+#### Set up a screen
+
+1. Deploy the scope-aware SARA API, verify backend application grants/configuration,
+   apply the Flotilla migration, then enable `DashboardDevices__Enabled=true`.
+2. With a normal administrator token, call `POST /auth/devices`, for example with
+   `{"name":"NLS display","installationCodes":["NLS"],"expiresAt":"<future RFC 3339 timestamp>"}`.
+   Securely transfer the once-returned `credential`; keep the returned device ID for revocation.
+3. Open the frontend's `/device` page in a dedicated browser profile. Enter the
+   credential, select the installation, and open the dashboard.
+4. Reload/reopen that same profile to check persistence and normal data/live updates.
+   Test an installation outside the device's grant and a robot-write endpoint: neither
+   may expose data or perform a mutation.
+5. To decommission or rotate, revoke with `DELETE /auth/devices/{id}` using an
+   administrator token, and forget the credential in the browser. Confirm the display
+   returns to setup on its next authenticated request.
 
 ### Robot registration and installation permissions
 

@@ -72,6 +72,7 @@ if (openTelemetryEnabled)
 
 builder.Services.AddScoped<IAccessRoleService, AccessRoleService>();
 builder.Services.AddScoped<IDashboardDeviceService, DashboardDeviceService>();
+builder.Services.AddScoped<IDashboardApiClient, DashboardApiClient>();
 
 builder.Services.AddScoped<IRobotService, RobotService>();
 
@@ -220,6 +221,8 @@ app.MapHub<SignalRHub>("/hub", options =>
         | HttpTransportType.ServerSentEvents
         | HttpTransportType.LongPolling;
 });
+
+app.MapDashboardDeviceHub();
 
 app.MapControllers();
 

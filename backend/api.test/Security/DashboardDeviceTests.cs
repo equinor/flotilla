@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Api.Authentication;
 using Api.Configurations;
@@ -15,7 +18,11 @@ using Api.Controllers.Models;
 using Api.Database.Context;
 using Api.Database.Models;
 using Api.Services;
+using Api.Services.Events;
 using Api.Services.Models;
+using Api.SignalRHubs;
+using Api.Utilities;
+using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -23,9 +30,11 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Identity.Abstractions;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
+using Moq;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -61,11 +70,17 @@ namespace Api.Test.Security
                         ["AzureAd:TenantId"] = TenantId,
                         ["AzureAd:ClientId"] = Audience,
                         [DashboardDeviceAuthenticationHandler.EnabledKey] = "true",
+                        ["DashboardDevices:Sara:BaseUrl"] = "https://sara.test/",
+                        ["DashboardDevices:Sara:Scopes:0"] = "api://sara.test/.default",
+                        ["DashboardDevices:Pointilla:BaseUrl"] = "https://pointilla.test/",
+                        ["DashboardDevices:Pointilla:Scopes:0"] = "api://pointilla.test/.default",
                     }
                 )
                 .Build();
         private WebApplication application = null!;
         public TestServer Server { get; private set; } = null!;
+        public Mock<IDownstreamApi> Downstream { get; } = new(MockBehavior.Strict);
+        public List<(string Service, DownstreamApiOptions Options)> AppRequests { get; } = [];
 
         public async ValueTask InitializeAsync()
         {
@@ -83,10 +98,32 @@ namespace Api.Test.Security
             services.AddHttpContextAccessor();
             services.AddScoped<IDashboardDeviceService, DashboardDeviceService>();
             services.AddScoped<IAccessRoleService, AccessRoleService>();
+            services.AddScoped<IInstallationService, InstallationService>();
+            services.AddScoped<IPlantService, PlantService>();
+            services.AddScoped<IInspectionAreaService, InspectionAreaService>();
+            services.AddScoped<IAreaPolygonService, AreaPolygonService>();
+            services.AddScoped<IRobotService, RobotService>();
+            services.AddScoped<IMissionDefinitionService, MissionDefinitionService>();
+            services.AddScoped<IMissionRunService, MissionRunService>();
+            services.AddScoped<IMissionTaskService, MissionTaskService>();
+            services.AddScoped<IUserInfoService, UserInfoService>();
+            services.AddScoped<IAutoScheduleService, AutoScheduleService>();
+            services.AddScoped<IPointillaService, PointillaService>();
+            services.AddScoped<IDashboardApiClient, DashboardApiClient>();
+            services.AddSingleton(Mock.Of<ISignalRService>());
+            services.AddSingleton(Mock.Of<IIsarService>());
+            services.AddSingleton(Mock.Of<IErrorHandlingService>());
+            services.AddSingleton(Mock.Of<IMissionSchedulingService>());
+            services.AddSingleton(Mock.Of<IBackgroundJobClient>());
+            services.AddSingleton<EventAggregatorSingletonService>();
+            services.AddSingleton<AutoScheduleJobs>();
+            services.AddSignalR();
+            services.AddExceptionHandler<GlobalExceptionHandler>();
             services
                 .AddControllers()
                 .AddApplicationPart(typeof(DashboardDeviceController).Assembly);
             services.ConfigureAuthentication(Configuration, builder.Environment);
+            services.AddSingleton(Downstream.Object);
             services.PostConfigure<JwtBearerOptions>(
                 JwtBearerDefaults.AuthenticationScheme,
                 options =>
@@ -115,22 +152,98 @@ namespace Api.Test.Security
                         AccessRoleService.HasAnyInstallationAccess(c.User, AccessMode.Read)
                     )
                 )
+                .AddPolicy(Role.User, p =>
+                    p.RequireAssertion(c =>
+                        AccessRoleService.HasAnyInstallationAccess(c.User, AccessMode.Write)
+                    )
+                )
                 .AddFallbackPolicy("Authenticated", p => p.RequireAuthenticatedUser());
             application = builder.Build();
+            application.UseExceptionHandler(_ => { });
             application.UseRouting();
             application.UseAuthentication();
             application.UseAuthorization();
             application.MapControllers();
+            application.MapHub<SignalRHub>("/hub");
+            application.MapDashboardDeviceHub();
             await application.StartAsync();
             Server = application.GetTestServer();
             using var scope = Server.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<FlotillaDbContext>();
             await db.Database.MigrateAsync();
-            db.Installations.AddRange(
-                new Installation { Name = "First installation", InstallationCode = "AAA" },
-                new Installation { Name = "Second installation", InstallationCode = "BBB" }
-            );
+            foreach (string code in new[] { "AAA", "BBB" })
+            {
+                var installation = new Installation { Name = code, InstallationCode = code };
+                var plant = new Plant
+                {
+                    Name = code,
+                    PlantCode = code,
+                    Installation = installation,
+                };
+                var area = new InspectionArea
+                {
+                    Id = $"area-{code}",
+                    Name = $"Area {code}",
+                    Plant = plant,
+                    Installation = installation,
+                };
+                var robot = new Robot
+                {
+                    Id = $"robot-{code}",
+                    Name = $"Robot {code}",
+                    IsarId = code,
+                    CurrentInstallation = installation,
+                };
+                db.Robots.Add(robot);
+                db.MissionRuns.Add(
+                    new MissionRun
+                    {
+                        Id = $"run-{code}",
+                        MissionId = code,
+                        Name = $"Run {code}",
+                        InstallationCode = code,
+                        InspectionArea = area,
+                        Robot = robot,
+                        Tasks = [],
+                        CreationTime = DateTime.UtcNow,
+                    }
+                );
+                db.MissionDefinitions.Add(
+                    new MissionDefinition
+                    {
+                        Id = $"definition-{code}",
+                        Name = $"Definition {code}",
+                        InstallationCode = code,
+                        InspectionArea = area,
+                        Tasks = [],
+                    }
+                );
+            }
             await db.SaveChangesAsync();
+        }
+
+        public void SetAppResponse(Func<HttpResponseMessage> response)
+        {
+            Downstream.Reset();
+            AppRequests.Clear();
+            Downstream
+                .Setup(api =>
+                    api.CallApiForAppAsync(
+                        It.IsAny<string>(),
+                        It.IsAny<Action<DownstreamApiOptions>>(),
+                        It.IsAny<HttpContent>(),
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .Callback<string, Action<DownstreamApiOptions>, HttpContent?, CancellationToken>(
+                    (service, configure, _, _) =>
+                    {
+                        var options = new DownstreamApiOptions();
+                        configure(options);
+                        AppRequests.Add((service, options));
+                    }
+                )
+                .ReturnsAsync(response);
         }
 
         public HttpClient Client(string? token = null)
@@ -233,7 +346,7 @@ namespace Api.Test.Security
         }
 
         [Fact]
-        public async Task DeviceCredentialCannotAccessExistingApisOrManageCredentials()
+        public async Task DeviceCredentialCannotAccessOperatorApisOrManageCredentials()
         {
             var issued = await fixture.Issue();
             using var client = fixture.Client(issued.Credential);
@@ -245,6 +358,10 @@ namespace Api.Test.Security
                     (HttpMethod.Post, "/auth/devices"),
                     (HttpMethod.Delete, $"/auth/devices/{issued.Device.Id}"),
                     (HttpMethod.Post, "/submit-feedback"),
+                    (HttpMethod.Post, "/robots"),
+                    (HttpMethod.Put, "/robots/robot-AAA"),
+                    (HttpMethod.Patch, "/inspectionAreas/area-AAA/area-polygon"),
+                    (HttpMethod.Delete, "/missions/runs/run-AAA"),
                 }
             )
             {
@@ -255,6 +372,290 @@ namespace Api.Test.Security
                 );
                 Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             }
+        }
+
+        [Theory]
+        [InlineData("/installations")]
+        [InlineData("/robots")]
+        [InlineData("/robots/installation-code/AAA")]
+        [InlineData("/inspectionAreas/installation/AAA")]
+        [InlineData("/missions/definitions")]
+        [InlineData("/missions/runs")]
+        public async Task DeviceDashboardReadsOnlyReturnItsInstallation(string path)
+        {
+            using var device = fixture.Client((await fixture.Issue()).Credential);
+            using var response = await device.GetAsync(path, TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            string json = await response.Content.ReadAsStringAsync(
+                TestContext.Current.CancellationToken
+            );
+            Assert.Contains("AAA", json);
+            Assert.DoesNotContain("BBB", json);
+        }
+
+        [Theory]
+        [InlineData("/robots/robot-BBB", HttpStatusCode.NotFound)]
+        [InlineData("/missions/definitions/definition-BBB", HttpStatusCode.NotFound)]
+        [InlineData("/missions/runs/run-BBB", HttpStatusCode.NotFound)]
+        [InlineData("/pointilla/map/BBB/1", HttpStatusCode.Forbidden)]
+        [InlineData("/pointilla/map/tiles/BBB/1/1/1/1", HttpStatusCode.Forbidden)]
+        [InlineData(
+            "/dashboard/sara/api/inspection-record?InstallationCode=BBB",
+            HttpStatusCode.Forbidden
+        )]
+        [InlineData(
+            "/dashboard/sara/api/inspection-record?InstallationCode=A",
+            HttpStatusCode.BadRequest
+        )]
+        [InlineData("/dashboard/sara/api/inspection-record", HttpStatusCode.BadRequest)]
+        public async Task DeviceCannotReadOutsideItsScope(string path, HttpStatusCode expected)
+        {
+            fixture.SetAppResponse(() =>
+                throw new InvalidOperationException("Must not call downstream.")
+            );
+            using var device = fixture.Client((await fixture.Issue()).Credential);
+            using var response = await device.GetAsync(path, TestContext.Current.CancellationToken);
+            Assert.Equal(expected, response.StatusCode);
+            Assert.Empty(fixture.AppRequests);
+        }
+
+        [Fact]
+        public async Task NormalUsersKeepExistingDashboardReadAccess()
+        {
+            using var user = fixture.Client(fixture.UserToken("Role.User.BBB"));
+            string json = await user.GetStringAsync(
+                "/robots",
+                TestContext.Current.CancellationToken
+            );
+            Assert.Contains("BBB", json);
+            Assert.DoesNotContain("AAA", json);
+        }
+
+        [Fact]
+        public async Task SaraScopeComesFromDeviceNotBrowserAndUsesApplicationToken()
+        {
+            fixture.SetAppResponse(() =>
+            {
+                var response = new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(
+                        new { items = new[] { new { installationCode = "AAA" } }, totalCount = 1 }
+                    ),
+                };
+                response.Headers.Add(DashboardInspectionController.ScopeHeader, "AAA");
+                return response;
+            });
+            using var device = fixture.Client((await fixture.Issue()).Credential);
+            using var response = await device.GetAsync(
+                "/dashboard/sara/api/inspection-record?InstallationCode=AAA&InstallationScope=BBB",
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var request = Assert.Single(fixture.AppRequests);
+            Assert.Equal(DashboardApiClient.Sara, request.Service);
+            Assert.Equal("GET", request.Options.HttpMethod);
+            Assert.Contains("InstallationScope=AAA", request.Options.RelativePath);
+            Assert.DoesNotContain("BBB", request.Options.RelativePath);
+            Assert.All(fixture.Downstream.Invocations, call =>
+                Assert.Equal("CallApiForAppAsync", call.Method.Name)
+            );
+        }
+
+        [Theory]
+        [InlineData(null, "AAA", HttpStatusCode.OK)]
+        [InlineData("BBB", "AAA", HttpStatusCode.OK)]
+        [InlineData("AAA", "BBB", HttpStatusCode.OK)]
+        [InlineData("AAA", "AAA", HttpStatusCode.Unauthorized)]
+        [InlineData("AAA", "AAA", HttpStatusCode.Forbidden)]
+        public async Task SaraCannotSilentlyIgnoreScopeOrReturnForeignData(
+            string? confirmedScope,
+            string recordInstallation,
+            HttpStatusCode downstreamStatus
+        )
+        {
+            fixture.SetAppResponse(() =>
+            {
+                var response = new HttpResponseMessage(downstreamStatus)
+                {
+                    Content = JsonContent.Create(
+                        new
+                        {
+                            items = new[]
+                            {
+                                new
+                                {
+                                    installationCode = recordInstallation,
+                                    secret = "must-not-escape",
+                                },
+                            },
+                        }
+                    ),
+                };
+                if (confirmedScope is not null)
+                    response.Headers.Add(DashboardInspectionController.ScopeHeader, confirmedScope);
+                return response;
+            });
+            using var device = fixture.Client((await fixture.Issue()).Credential);
+            using var response = await device.GetAsync(
+                "/dashboard/sara/api/inspection-record?InstallationCode=AAA",
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+            Assert.DoesNotContain(
+                "must-not-escape",
+                await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
+            );
+        }
+
+        [Fact]
+        public async Task PointillaUsesApplicationAccessOnlyAfterPlantAuthorization()
+        {
+            fixture.SetAppResponse(() =>
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new { plantCode = "AAA", floorId = 1 }),
+                }
+            );
+            using var device = fixture.Client((await fixture.Issue()).Credential);
+            using var response = await device.GetAsync(
+                "/pointilla/map/AAA/1",
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var request = Assert.Single(fixture.AppRequests);
+            Assert.Equal(DashboardApiClient.Pointilla, request.Service);
+            Assert.Equal("Map/AAA/1", request.Options.RelativePath);
+            Assert.All(fixture.Downstream.Invocations, call =>
+                Assert.Equal("CallApiForAppAsync", call.Method.Name)
+            );
+        }
+
+        [Fact]
+        public async Task MissingDownstreamConfigurationIsExplicitNotDelegatedFallback()
+        {
+            string? scope = fixture.Configuration["DashboardDevices:Pointilla:Scopes:0"];
+            fixture.Configuration["DashboardDevices:Pointilla:Scopes:0"] = "";
+            fixture.SetAppResponse(() =>
+                throw new InvalidOperationException("Must not call downstream.")
+            );
+            try
+            {
+                using var device = fixture.Client((await fixture.Issue()).Credential);
+                using var response = await device.GetAsync(
+                    "/pointilla/map/AAA/1",
+                    TestContext.Current.CancellationToken
+                );
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+                Assert.Empty(fixture.AppRequests);
+            }
+            finally
+            {
+                fixture.Configuration["DashboardDevices:Pointilla:Scopes:0"] = scope;
+            }
+        }
+
+        [Theory]
+        [InlineData("id/00000000-0000-0000-0000-000000000001")]
+        [InlineData("inspection-id/isar-inspection-123")]
+        public async Task SaraDetailReadsAlsoReceiveServerDerivedScope(string path)
+        {
+            fixture.SetAppResponse(() =>
+            {
+                var response = new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new { installationCode = "AAA" }),
+                };
+                response.Headers.Add(DashboardInspectionController.ScopeHeader, "AAA");
+                return response;
+            });
+            using var device = fixture.Client((await fixture.Issue()).Credential);
+            using var response = await device.GetAsync(
+                $"/dashboard/sara/api/inspection-record/{path}?InstallationScope=BBB",
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var request = Assert.Single(fixture.AppRequests);
+            Assert.Equal(
+                $"api/inspection-record/{path}?InstallationScope=AAA",
+                request.Options.RelativePath
+            );
+        }
+
+        [Fact]
+        public async Task PointillaCannotReturnAnotherPlantsMap()
+        {
+            fixture.SetAppResponse(() =>
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new { plantCode = "BBB", label = "foreign-map" }),
+                }
+            );
+            using var device = fixture.Client((await fixture.Issue()).Credential);
+            using var response = await device.GetAsync(
+                "/pointilla/map/AAA/1",
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+            Assert.DoesNotContain(
+                "foreign-map",
+                await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
+            );
+        }
+
+        [Fact]
+        public async Task DeviceHubOnlyOffersLongPollingAndReauthenticatesAfterRevocation()
+        {
+            var issued = await fixture.Issue();
+            using var device = fixture.Client(issued.Credential);
+            using var negotiate = await device.PostAsync(
+                "/hub/device/negotiate?negotiateVersion=1",
+                null,
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.OK, negotiate.StatusCode);
+            using var json = JsonDocument.Parse(
+                await negotiate.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
+            );
+            Assert.Equal(
+                "LongPolling",
+                Assert
+                    .Single(json.RootElement.GetProperty("availableTransports").EnumerateArray())
+                    .GetProperty("transport")
+                    .GetString()
+            );
+            string connectionToken = json.RootElement.GetProperty("connectionToken").GetString()!;
+            string pollPath = $"/hub/device?id={Uri.EscapeDataString(connectionToken)}";
+            using var initialPoll = await device.GetAsync(
+                pollPath,
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.OK, initialPoll.StatusCode);
+
+            using var admin = fixture.Client(fixture.UserToken());
+            await admin.DeleteAsync(
+                $"/auth/devices/{issued.Device.Id}",
+                TestContext.Current.CancellationToken
+            );
+            using var revokedPoll = await device.GetAsync(
+                pollPath,
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.Unauthorized, revokedPoll.StatusCode);
+            using var revokedRead = await device.GetAsync(
+                "/robots",
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.Unauthorized, revokedRead.StatusCode);
+
+            var active = await fixture.Issue();
+            using var anonymous = fixture.Client();
+            using var queryToken = await anonymous.PostAsync(
+                $"/hub/device/negotiate?access_token={active.Credential}",
+                null,
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.Unauthorized, queryToken.StatusCode);
         }
 
         [Fact]

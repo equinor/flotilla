@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using Api.Authentication;
 using Api.Controllers.Models;
 using Api.Database.Models;
 using Api.Services;
@@ -19,7 +20,7 @@ namespace Api.Controllers
     ) : ControllerBase
     {
         [HttpGet("auto-scheduled")]
-        [Authorize(Policy = Role.Any)]
+        [DashboardRead]
         public async Task<
             ActionResult<IList<AutoScheduleOccurrenceResponse>>
         > GetUpcomingAutoMissions([FromQuery] string installationCode)
@@ -36,7 +37,7 @@ namespace Api.Controllers
         ///     <para> This query gets all mission definitions </para>
         /// </remarks>
         [HttpGet("")]
-        [Authorize(Policy = Role.Any)]
+        [DashboardRead]
         [ProducesResponseType(
             typeof(IEnumerable<MissionDefinitionResponse>),
             StatusCodes.Status200OK
@@ -79,7 +80,7 @@ namespace Api.Controllers
         ///     Lookup mission definition by specified id.
         /// </summary>
         [HttpGet]
-        [Authorize(Policy = Role.Any)]
+        [DashboardRead]
         [Route("{id}")]
         [ProducesResponseType(typeof(MissionDefinitionResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

@@ -1,4 +1,5 @@
-﻿using Api.Services;
+﻿using Api.Authentication;
+using Api.Services;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Api.SignalRHubs
@@ -8,6 +9,8 @@ namespace Api.SignalRHubs
     public class SignalRHub(IAccessRoleService accessRoleService, IConfiguration configuration)
         : Hub<ISignalRClient>
     {
+        public const string InteractiveGroup = "interactive-users";
+
         /// <summary>
         /// Called when a new connection is made.
         /// </summary>
@@ -15,16 +18,10 @@ namespace Api.SignalRHubs
         {
             if (Context.User != null)
             {
-                var roles = Context
-                    .User.Claims.Where(c =>
-                        c.Type.EndsWith("/role", StringComparison.CurrentCulture)
-                    )
-                    .Select(c => c.Value)
-                    .ToList();
-
+                bool isDevice = DashboardDeviceAuthenticationHandler.IsDevice(Context.User);
                 var installationCodes = await accessRoleService.GetAllowedInstallationCodes(
                     Context.User,
-                    AccessMode.Write
+                    isDevice ? AccessMode.Read : AccessMode.Write
                 );
 
                 if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Local")
@@ -37,7 +34,8 @@ namespace Api.SignalRHubs
                             "Running in development mode, but missing Local_DevUserId value in environment"
                         );
 
-                    await Groups.AddToGroupAsync(Context.ConnectionId, localDevUser); // This is used instead of Users.All
+                    if (!isDevice)
+                        await Groups.AddToGroupAsync(Context.ConnectionId, localDevUser);
                     foreach (string installationCode in installationCodes)
                         await Groups.AddToGroupAsync(
                             Context.ConnectionId,
@@ -46,6 +44,8 @@ namespace Api.SignalRHubs
                 }
                 else
                 {
+                    if (!isDevice)
+                        await Groups.AddToGroupAsync(Context.ConnectionId, InteractiveGroup);
                     foreach (string installationCode in installationCodes)
                         await Groups.AddToGroupAsync(
                             Context.ConnectionId,

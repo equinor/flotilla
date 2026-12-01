@@ -18,6 +18,11 @@ namespace Api.Authentication
         public const string SchemeName = "DashboardDevice";
         public const string EnabledKey = "DashboardDevices:Enabled";
 
+        public static bool IsDevice(ClaimsPrincipal user) =>
+            user.Identities.Any(identity =>
+                identity.IsAuthenticated && identity.AuthenticationType == SchemeName
+            );
+
         protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
         {
             if (!configuration.GetValue<bool>(EnabledKey))
@@ -34,6 +39,7 @@ namespace Api.Authentication
             if (device is null || device.Installations.Count == 0)
                 return AuthenticateResult.Fail("Invalid or inactive dashboard device credential.");
 
+            Response.Headers.CacheControl = "no-store";
             List<Claim> claims =
             [
                 new(ClaimTypes.NameIdentifier, device.Id.ToString()),
