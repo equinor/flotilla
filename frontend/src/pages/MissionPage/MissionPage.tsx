@@ -16,6 +16,8 @@ import { useInspectionsContext } from 'contexts/InspectionsContext'
 import { MissionResults } from './MissionResults/MissionResults'
 import { groupInspectionsByTask } from 'models/InspectionRecord'
 import { MissionRecordings } from './VideoStream/MissionRecordings'
+import { MissionViewSelector } from './MissionViewSelector'
+import type { MissionView } from './MissionViewSelector'
 
 const MissionVideoStreamSection = styled(VideoStreamSection)`
     grid-template-columns: minmax(0, 1fr);
@@ -88,6 +90,9 @@ const useMissionSelector = (missionId: string | undefined, lookupInspectionId: s
 }
 
 const MissionPageWithMission = ({ mission, includeHeader = true }: { mission: Mission; includeHeader: boolean }) => {
+    const canViewHistory = mission.isCompleted || Boolean(mission.endTime)
+    const [selectedView, setSelectedView] = useState<MissionView>(canViewHistory ? 'historic' : 'live')
+    const activeView = canViewHistory ? selectedView : 'live'
     const { installation } = useContext(InstallationContext)
     const { useSaraListData } = useInspectionsContext()
     const { data, isPending, isError } = useSaraListData(
@@ -117,14 +122,20 @@ const MissionPageWithMission = ({ mission, includeHeader = true }: { mission: Mi
             <PageBackground>
                 <PageContent>
                     {includeHeader ? <MissionHeader mission={mission} /> : <SimpleMissionHeader mission={mission} />}
+                    <MissionViewSelector
+                        activeView={activeView}
+                        canViewHistory={canViewHistory}
+                        onSelectView={setSelectedView}
+                    />
                     <TaskTableAndMap
                         tasksAndData={taskDataInSelectedMission}
                         plantCode={mission.inspectionArea.plantCode}
                         robot={mission.robot}
+                        showLiveRobotPosition={activeView === 'live'}
                     >
                         <MissionVideoStreamSection>
-                            {mission.isCompleted || mission.endTime ? (
-                                <MissionRecordings key={mission.id} mission={mission} />
+                            {activeView === 'historic' ? (
+                                <MissionRecordings mission={mission} />
                             ) : (
                                 <VideoStreamWindow robotId={mission.robot.id} />
                             )}
@@ -157,7 +168,7 @@ export const MissionPage = ({
     const { installation } = useContext(InstallationContext)
 
     return selectedMission ? (
-        <MissionPageWithMission mission={selectedMission} includeHeader={includeHeader} />
+        <MissionPageWithMission key={selectedMission.id} mission={selectedMission} includeHeader={includeHeader} />
     ) : (
         <>
             {includeHeader ? <Header installation={installation} /> : <></>}
