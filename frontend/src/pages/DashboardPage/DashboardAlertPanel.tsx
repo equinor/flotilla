@@ -8,6 +8,7 @@ import { InstallationContext } from 'contexts/InstallationContext'
 import { ContentCard } from 'components/Styles/StyledComponents'
 import { FileType, InspectionData } from 'models/InspectionRecord'
 import { SaraAlertCard } from './AlertComponent'
+import { AuthContext } from 'contexts/AuthContext'
 
 const AlertPanelCard = styled(ContentCard)`
     flex: 1;
@@ -42,6 +43,7 @@ interface DashboardAlertPanelProps {
 export const DashboardAlertPanel = ({ alerts }: DashboardAlertPanelProps) => {
     const { TranslateText } = useLanguageContext()
     const { installation } = useContext(InstallationContext)
+    const { isDevice } = useContext(AuthContext)
     const navigate = useNavigate()
 
     return (
@@ -60,10 +62,13 @@ export const DashboardAlertPanel = ({ alerts }: DashboardAlertPanelProps) => {
                             tag={alert.tag!}
                             createdAt={alert.createdAt!}
                             warning={alert.warning!}
-                            onClick={() =>
-                                navigate(
-                                    `/${installation.installationCode}/mission/${alert.missionId!}?inspectionId=${alert.inspectionId}`
-                                )
+                            onClick={
+                                isDevice
+                                    ? undefined
+                                    : () =>
+                                          navigate(
+                                              `/${installation.installationCode}/mission/${alert.missionId!}?inspectionId=${alert.inspectionId}`
+                                          )
                             }
                             imageSAS={
                                 alert.fileType === FileType.IMAGE

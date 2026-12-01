@@ -83,7 +83,7 @@ const useMissionRuns = (): IMissionRunsContext => {
     const { TranslateText } = useLanguageContext()
     const { setBanner } = useAlertContext()
     const { installation } = useContext(InstallationContext)
-    const { isAuthenticated } = useContext(AuthContext)
+    const { isAuthenticated, isDevice } = useContext(AuthContext)
     const backendApi = useBackendApi()
 
     const fetchMissionRuns = async (params: {
@@ -151,7 +151,7 @@ const useMissionRuns = (): IMissionRunsContext => {
             .then((ongoing) => setOngoingMissions(ongoing ?? []))
             .catch(() => {
                 onFetchError()
-                setOngoingMissions([])
+                if (!isDevice) setOngoingMissions([])
             })
 
         fetchMissionRuns({
@@ -163,7 +163,7 @@ const useMissionRuns = (): IMissionRunsContext => {
             .then((queue) => setMissionQueue(queue ?? []))
             .catch(() => {
                 onFetchError()
-                setMissionQueue([])
+                if (!isDevice) setMissionQueue([])
             })
     }
 

@@ -18,7 +18,7 @@ const minimumRowHeight = '80px'
 const minimumIdentityWidth = '160px'
 const minimumWarningWidth = '260px'
 
-const StyledRow = styled.div`
+const StyledRow = styled.div<{ $interactive: boolean }>`
     display: flex;
     flex-wrap: wrap;
     flex: 0 0 auto;
@@ -31,7 +31,7 @@ const StyledRow = styled.div`
     border-left: 5px solid ${tokens.colors.interactive.danger__resting.hex};
     border-bottom: 1px dashed ${tokens.colors.ui.background__medium.hex};
     overflow-wrap: anywhere;
-    cursor: pointer;
+    cursor: ${({ $interactive }) => ($interactive ? 'pointer' : 'default')};
 
     &:last-child {
         border-bottom: none;
@@ -102,7 +102,7 @@ interface SaraAlertCardProps {
     warning: string
     order: number
     imageSAS?: string
-    onClick: () => void
+    onClick?: () => void
 }
 export const SaraAlertCard = ({
     analysisType,
@@ -119,7 +119,7 @@ export const SaraAlertCard = ({
     const details = analysisDetails[analysisType]
     const analysisLabel = TranslateText(details.label)
     return (
-        <StyledRow onClick={onClick} aria-labelledby={titleId}>
+        <StyledRow $interactive={!!onClick} onClick={onClick} aria-labelledby={titleId}>
             <Identity>
                 <TitleRow>
                     <Typography id={titleId} as="h3" variant="h4">

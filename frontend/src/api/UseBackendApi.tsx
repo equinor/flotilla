@@ -5,10 +5,13 @@ import { BackendAPICaller } from './ApiCaller'
 import { config } from 'config'
 
 export function useBackendApi() {
-    const { getBackendAccessToken } = useContext(AuthContext)
+    const { getBackendAccessToken, isDevice, onDeviceResponse } = useContext(AuthContext)
 
     return useMemo(() => {
-        const api = new BackendAPICaller(getBackendAccessToken, config.BACKEND_URL)
+        const api = new BackendAPICaller(getBackendAccessToken, config.BACKEND_URL, {
+            device: isDevice,
+            onResponse: isDevice ? onDeviceResponse : undefined,
+        })
         return new BackendApi(api)
-    }, [getBackendAccessToken])
+    }, [getBackendAccessToken, isDevice, onDeviceResponse])
 }

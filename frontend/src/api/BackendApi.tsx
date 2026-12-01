@@ -28,8 +28,9 @@ export class BackendApi {
         await this.api.POST(path, body).catch(handleError('POST', path))
     }
 
-    async getEnabledRobots(): Promise<RobotWithoutTelemetry[]> {
-        const { content } = await this.api.GET<RobotWithoutTelemetry[]>('robots')
+    async getEnabledRobots(installationCode?: string): Promise<RobotWithoutTelemetry[]> {
+        const path = installationCode ? `robots/installation-code/${encodeURIComponent(installationCode)}` : 'robots'
+        const { content } = await this.api.GET<RobotWithoutTelemetry[]>(path)
         return content.filter((robot) => !robot.deprecated)
     }
 

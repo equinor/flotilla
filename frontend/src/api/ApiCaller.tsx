@@ -7,7 +7,11 @@ export class BackendAPICaller {
     private readonly getAccessToken: GetAccessToken
     private readonly baseUrl: string
 
-    constructor(getAccessToken: GetAccessToken, baseUrl: string) {
+    constructor(
+        getAccessToken: GetAccessToken,
+        baseUrl: string,
+        private readonly options: { device?: boolean; onResponse?: (status: number) => void } = {}
+    ) {
         this.getAccessToken = getAccessToken
         this.baseUrl = baseUrl
     }
@@ -33,10 +37,34 @@ export class BackendAPICaller {
             headers,
             mode: 'cors',
             signal: opts?.signal,
+            ...(this.options.device ? ({ redirect: 'error', credentials: 'omit', cache: 'no-store' } as const) : {}),
         }
 
         if (body !== undefined) init.body = JSON.stringify(body)
         return init
+    }
+
+    private async fetchResponse(url: string, init: RequestInit): Promise<Response> {
+        if (this.options.device && init.method !== 'GET') throw new Error('Device dashboards are read-only')
+        let response: Response
+        try {
+            response = await fetch(url, init)
+        } catch (error) {
+            await this.checkDeviceSession(init)
+            if (!init.signal?.aborted) this.options.onResponse?.(0)
+            throw error
+        }
+        await this.checkDeviceSession(init)
+        this.options.onResponse?.(response.status)
+        return response
+    }
+
+    private async checkDeviceSession(init: RequestInit) {
+        if (
+            this.options.device &&
+            new Headers(init.headers).get('Authorization') !== `Bearer ${await this.getAccessToken()}`
+        )
+            throw new Error('Device session changed while loading data')
     }
 
     private async query<TBody, TContent>(
@@ -49,12 +77,12 @@ export class BackendAPICaller {
         const url = `${this.baseUrl}/${path}`
 
         let init = await this.initializeRequest(method, body, contentType, opts)
-        let response = await fetch(url, init)
+        let response = await this.fetchResponse(url, init)
 
         // Retry once on 401 with a freshly acquired token (new headers)
-        if (response.status === 401) {
+        if (response.status === 401 && !this.options.device) {
             init = await this.initializeRequest(method, body, contentType, opts)
-            response = await fetch(url, init)
+            response = await this.fetchResponse(url, init)
         }
 
         if (!response.ok) throw ApiError.fromCode(response.status, response.statusText, await response.text())
@@ -66,6 +94,7 @@ export class BackendAPICaller {
                 throw new Error(`Error getting json from response: ${e}`)
             })
         }
+        await this.checkDeviceSession(init)
         return { content: responseContent as TContent, headers: response.headers }
     }
 
@@ -124,18 +153,20 @@ export class BackendAPICaller {
         const url = `${this.baseUrl}/${path}`
 
         let init = await this.initializeRequest('GET', undefined, undefined, opts)
-        let response = await fetch(url, init)
+        let response = await this.fetchResponse(url, init)
 
         // Retry once on 401 with fresh headers/token
-        if (response.status === 401) {
+        if (response.status === 401 && !this.options.device) {
             init = await this.initializeRequest('GET', undefined, undefined, opts)
-            response = await fetch(url, init)
+            response = await this.fetchResponse(url, init)
         }
 
         if (!response.ok) {
             throw ApiError.fromCode(response.status, response.statusText, await response.text())
         }
 
-        return { content: await response.blob(), headers: response.headers }
+        const content = await response.blob()
+        await this.checkDeviceSession(init)
+        return { content, headers: response.headers }
     }
 }

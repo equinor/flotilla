@@ -8,6 +8,7 @@ import { InspectionArea } from 'models/InspectionArea'
 import { useBackendApi } from 'api/UseBackendApi'
 import { InstallationContext } from './InstallationContext'
 import { useOnPageVisible } from 'hooks/usePageVisibility'
+import { AuthContext } from './AuthContext'
 
 const upsertRobotList = (list: RobotWithoutTelemetry[], robot: RobotWithoutTelemetry) => {
     const newList = [...list]
@@ -35,6 +36,7 @@ const AssetContext = createContext<IAssetContext>(defaultAssetState)
 
 export const AssetProvider: FC<Props> = ({ children }) => {
     const { installation } = useContext(InstallationContext)
+    const { isDevice } = useContext(AuthContext)
     const [enabledRobots, setEnabledRobots] = useState<RobotWithoutTelemetry[]>(defaultAssetState.enabledRobots)
     const [installationInspectionAreas, setInstallationInspectionAreas] = useState<InspectionArea[]>([])
 
@@ -101,7 +103,7 @@ export const AssetProvider: FC<Props> = ({ children }) => {
 
     const fetchEnabledRobots = () => {
         backendApi
-            .getEnabledRobots()
+            .getEnabledRobots(isDevice ? installation.installationCode : undefined)
             .then((robots) => {
                 setEnabledRobots(robots)
             })

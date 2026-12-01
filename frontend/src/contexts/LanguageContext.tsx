@@ -22,15 +22,27 @@ const defaultLanguageInterface = {
 const LanguageContext = createContext<ILanguageContext>(defaultLanguageInterface)
 
 export const LanguageProvider: FC<Props> = ({ children }) => {
-    const prevLanguage = window.localStorage.getItem('flotilla-language')
-    const [language, setLanguage] = useState(prevLanguage || defaultLanguage)
+    const [language, setLanguage] = useState(() => {
+        try {
+            return window.localStorage.getItem('flotilla-language') || defaultLanguage
+        } catch (error) {
+            console.error('Could not read the saved language', error)
+            return defaultLanguage
+        }
+    })
+    const [storageError, setStorageError] = useState(false)
 
     if (!Object.keys(languageOptions).includes(language)) setLanguage(defaultLanguage)
 
     const textDictionary = allLanguageDictionaries[language]
     const switchLanguage = (newLanguage: string) => {
         setLanguage(newLanguage)
-        window.localStorage.setItem('flotilla-language', newLanguage)
+        try {
+            window.localStorage.setItem('flotilla-language', newLanguage)
+        } catch (error) {
+            console.error('Could not save the selected language', error)
+            setStorageError(true)
+        }
     }
 
     const TranslateText = (str: string, args?: string[]): string => {
@@ -73,6 +85,9 @@ export const LanguageProvider: FC<Props> = ({ children }) => {
                 TranslateText,
             }}
         >
+            {storageError && (
+                <p role="alert">{TranslateText('Browser storage is unavailable. Enable storage and retry.')}</p>
+            )}
             {children}
         </LanguageContext.Provider>
     )

@@ -5,6 +5,7 @@ import { config } from 'config'
 import { useMsal } from '@azure/msal-react'
 import { useOnPageVisible } from 'hooks/usePageVisibility'
 import { noopUnsubscribe, UnsubscribeFromEvent } from 'utils/signalR'
+import { DeviceHubHttpClient } from 'api/DeviceHubHttpClient'
 
 /**
  * SignalR provides asynchronous communication between backend and frontend. This
@@ -65,14 +66,22 @@ const SignalRContext = createContext<ISignalRContext>(defaultSignalRInterface)
 export const SignalRProvider: FC<Props> = ({ children }) => {
     const connectionRef = useRef<signalR.HubConnection | undefined>(undefined)
     const [connectionReady, setConnectionReady] = useState<boolean>(defaultSignalRInterface.connectionReady)
-    const { getBackendAccessToken } = useContext(AuthContext)
+    const { getBackendAccessToken, isDevice, onDeviceResponse } = useContext(AuthContext)
     const { accounts, inProgress } = useMsal()
 
     const createConnection = useCallback(() => {
         console.log('Attempting to create signalR connection...')
+        const hubUrl = isDevice ? `${URL}/device` : URL
         const newConnection = new signalR.HubConnectionBuilder()
-            .withUrl(URL, {
+            .withUrl(hubUrl, {
+                ...(isDevice
+                    ? {
+                          httpClient: new DeviceHubHttpClient(hubUrl, getBackendAccessToken, onDeviceResponse),
+                          withCredentials: false,
+                      }
+                    : {}),
                 accessTokenFactory: async () => {
+                    if (isDevice) return getBackendAccessToken()
                     try {
                         return await getBackendAccessToken()
                     } catch (e) {
@@ -80,10 +89,11 @@ export const SignalRProvider: FC<Props> = ({ children }) => {
                         return '' // causes auth to fail; connection will error/retry
                     }
                 },
-                transport:
-                    signalR.HttpTransportType.WebSockets |
-                    signalR.HttpTransportType.ServerSentEvents |
-                    signalR.HttpTransportType.LongPolling,
+                transport: isDevice
+                    ? signalR.HttpTransportType.LongPolling
+                    : signalR.HttpTransportType.WebSockets |
+                      signalR.HttpTransportType.ServerSentEvents |
+                      signalR.HttpTransportType.LongPolling,
             })
             .withAutomaticReconnect()
             .configureLogging(signalR.LogLevel.Critical)
@@ -92,6 +102,7 @@ export const SignalRProvider: FC<Props> = ({ children }) => {
         newConnection.onclose((error) => {
             console.log('SignalR connection closed:', error)
             setConnectionReady(false)
+            if (isDevice && error) onDeviceResponse?.(0)
         })
 
         newConnection.onreconnected(() => {
@@ -102,12 +113,13 @@ export const SignalRProvider: FC<Props> = ({ children }) => {
         newConnection.onreconnecting(() => {
             console.log('SignalR reconnecting...')
             setConnectionReady(false)
+            if (isDevice) onDeviceResponse?.(0)
         })
 
         return newConnection
-    }, [getBackendAccessToken])
+    }, [getBackendAccessToken, isDevice, onDeviceResponse])
 
-    const resetConnection = () => {
+    const resetConnection = useCallback(() => {
         if (connectionRef.current) {
             connectionRef.current.stop()
         }
@@ -128,22 +140,23 @@ export const SignalRProvider: FC<Props> = ({ children }) => {
                 } else {
                     console.error('SignalR connection failed:', error)
                     setConnectionReady(false)
+                    if (isDevice) onDeviceResponse?.(0)
                 }
             })
         return newConnection
-    }
+    }, [createConnection, isDevice, onDeviceResponse])
 
     useEffect(() => {
-        if (!accounts[0] || inProgress !== 'none') return
+        if (!isDevice && (!accounts[0] || inProgress !== 'none')) return
         const newConnection = resetConnection()
 
         return () => {
             newConnection.stop()
         }
-    }, [accounts, inProgress])
+    }, [accounts, inProgress, isDevice, resetConnection])
 
     useOnPageVisible(() => {
-        if (!accounts[0] || inProgress !== 'none') return
+        if (!isDevice && (!accounts[0] || inProgress !== 'none')) return
         if (connectionRef.current?.state === signalR.HubConnectionState.Connected) return
         resetConnection()
     })

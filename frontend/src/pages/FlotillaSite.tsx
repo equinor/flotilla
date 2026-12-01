@@ -9,7 +9,7 @@ import { MissionControlPage } from './MissionControlPage'
 import { MissionSchedulingPage } from './MissionSchedulingPage'
 import { MissionHistoryPage } from './MissionHistoryPage'
 import { AutoSchedulePage } from './AutoSchedulePage'
-import { CircularProgress } from '@equinor/eds-core-react'
+import { Button, CircularProgress } from '@equinor/eds-core-react'
 import { Typography } from '@equinor/eds-core-react'
 import { InstallationContext, useInstallationOrUndefined } from 'contexts/InstallationContext'
 import { AssetProvider } from 'contexts/AssetContext'
@@ -26,6 +26,10 @@ import { DataOverviewPage } from './DataOverviewPage'
 import { ThermalReadingViewPage } from './DataViewPage/ThermalReadingViewPage'
 import { DashboardPage } from './DashboardPage/DashboardPage'
 import { OldFencillaViewPage } from './DataViewPage/OldFencillaViewPage'
+import { useContext } from 'react'
+import { AuthContext } from 'contexts/AuthContext'
+import { Link } from 'react-router'
+import { ContentCard } from 'components/Styles/StyledComponents'
 
 const StyledLoading = styled.div`
     display: flex;
@@ -36,6 +40,19 @@ const StyledLoading = styled.div`
 `
 
 export const FlotillaSite = () => {
+    const { isDevice } = useContext(AuthContext)
+    if (isDevice)
+        return (
+            <BrowserRouter basename={config.FRONTEND_BASE_ROUTE}>
+                <Routes>
+                    <Route path="/device" element={<DeviceInstallations />} />
+                    <Route path=":installationCode" element={<DeviceInstallationLayout />}>
+                        <Route path="dashboard" element={<DashboardPage />} />
+                    </Route>
+                    <Route path="*" element={<Navigate to="/device" replace />} />
+                </Routes>
+            </BrowserRouter>
+        )
     return (
         <>
             <BrowserRouter basename={config.FRONTEND_BASE_ROUTE}>
@@ -66,6 +83,30 @@ export const FlotillaSite = () => {
             </BrowserRouter>
         </>
     )
+}
+
+const DeviceInstallations = () => {
+    const { deviceInstallationCodes, disconnectDevice } = useContext(AuthContext)
+    const { TranslateText } = useLanguageContext()
+    return (
+        <ContentCard>
+            <Typography variant="h1">{TranslateText('Choose dashboard installation')}</Typography>
+            {deviceInstallationCodes?.map((code) => (
+                <Button key={code} as={Link} to={`/${encodeURIComponent(code)}/dashboard`}>
+                    {code}
+                </Button>
+            ))}
+            <Button onClick={disconnectDevice}>{TranslateText('Forget device credential')}</Button>
+        </ContentCard>
+    )
+}
+
+const DeviceInstallationLayout = () => {
+    const { installationCode } = useParams()
+    const { deviceInstallationCodes } = useContext(AuthContext)
+    if (!deviceInstallationCodes?.some((code) => code.toLowerCase() === installationCode?.toLowerCase()))
+        return <Navigate to="/device" replace />
+    return <InstallationLayout key={installationCode} />
 }
 
 const InstallationLayout = () => {

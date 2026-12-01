@@ -14,6 +14,9 @@ import { useAssetContext } from 'contexts/AssetContext'
 import { DashboardInspectionsPlantMap } from './DashboardInspectionsPlantMap'
 import { Header } from 'components/Header/Header'
 import styled from 'styled-components'
+import { Typography } from '@equinor/eds-core-react'
+import { useLanguageContext } from 'contexts/LanguageContext'
+import { AuthContext } from 'contexts/AuthContext'
 
 interface DataViewContentProps {
     inspectionData: InspectionData[]
@@ -113,6 +116,8 @@ const DashboardContent = ({ inspectionData }: DataViewContentProps) => {
 }
 
 export const DashboardPage = () => {
+    const { deviceDataUnavailable } = useContext(AuthContext)
+    const { TranslateText } = useLanguageContext()
     const { installation } = useContext(InstallationContext)
     const { useSaraListData } = useInspectionsContext()
 
@@ -120,7 +125,7 @@ export const DashboardPage = () => {
         return { mode: 30, range: createPresetTimeRange(30) }
     }, [])
 
-    const { data, isPending } = useSaraListData(
+    const { data, isPending, isError } = useSaraListData(
         null,
         installation.installationCode,
         null,
@@ -134,11 +139,16 @@ export const DashboardPage = () => {
             <Header installation={installation} minimal fullWidth showBanner={false} />
             <PageBackground>
                 <DashboardPageContent>
-                    {isPending ? (
-                        <PendingResultPlaceholder isLargeImage={true} />
-                    ) : (
-                        <DashboardContent inspectionData={data ?? []} />
+                    {isError && (
+                        <Typography role="alert">
+                            {TranslateText('Inspection data is unavailable or stale.')}
+                        </Typography>
                     )}
+                    {deviceDataUnavailable ? null : isPending ? (
+                        <PendingResultPlaceholder isLargeImage={true} />
+                    ) : data ? (
+                        <DashboardContent inspectionData={data} />
+                    ) : null}
                 </DashboardPageContent>
             </PageBackground>
         </DashboardZoomWrapper>

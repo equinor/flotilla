@@ -38,10 +38,16 @@ class FakeHubConnection {
 }
 
 const connection = new FakeHubConnection()
+const { withUrl, msalState } = vi.hoisted(() => ({
+    withUrl: vi.fn(),
+    msalState: { accounts: [{ username: 'test' }], inProgress: 'none' },
+}))
 
-vi.mock('@microsoft/signalr', () => ({
+vi.mock('@microsoft/signalr', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@microsoft/signalr')>()),
     HubConnectionBuilder: class {
-        withUrl() {
+        withUrl(...args: unknown[]) {
+            withUrl(...args)
             return this
         }
         withAutomaticReconnect() {
@@ -60,7 +66,7 @@ vi.mock('@microsoft/signalr', () => ({
 }))
 
 vi.mock('@azure/msal-react', () => ({
-    useMsal: () => ({ accounts: [{ username: 'test' }], inProgress: 'none' }),
+    useMsal: () => msalState,
 }))
 
 vi.mock('config', () => ({
@@ -69,6 +75,7 @@ vi.mock('config', () => ({
 
 import { SignalRProvider, useSignalRContext } from 'contexts/SignalRContext'
 import { unsubscribeAll } from 'utils/signalR'
+import { AuthContext } from 'contexts/AuthContext'
 
 const EVENT = 'Mission run updated'
 
@@ -76,6 +83,8 @@ let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+    withUrl.mockClear()
+    msalState.accounts = [{ username: 'test' }]
     connection.handlers = {}
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -102,6 +111,46 @@ const Subscriber = ({ onMessage }: { onMessage?: (message: string) => void }) =>
     }, [registerEvent, connectionReady, onMessage])
     return null
 }
+
+test('device connections use only LongPolling on /hub/device without an employee account', async () => {
+    msalState.accounts = []
+    await mount(
+        <AuthContext.Provider
+            value={{
+                isAuthenticated: true,
+                isDevice: true,
+                getBackendAccessToken: async () => 'device-credential',
+                getSaraAccessToken: async () => {
+                    throw new Error('Forbidden')
+                },
+            }}
+        >
+            <SignalRProvider>
+                <Subscriber />
+            </SignalRProvider>
+        </AuthContext.Provider>
+    )
+    expect(connection.handlerCount(EVENT)).toBe(1)
+    const [url, options] = withUrl.mock.lastCall!
+    expect(url).toBe('http://localhost:8000/hub/device')
+    expect(options.transport).toBe(4)
+    expect(options.withCredentials).toBe(false)
+    expect(options.httpClient).toBeDefined()
+    expect(await options.accessTokenFactory()).toBe('device-credential')
+    expect(url).not.toContain('device-credential')
+})
+
+test('employee connections retain the standard hub and transport choices', async () => {
+    await mount(
+        <SignalRProvider>
+            <Subscriber />
+        </SignalRProvider>
+    )
+    const [url, options] = withUrl.mock.lastCall!
+    expect(url).toBe('http://localhost:8000/hub')
+    expect(options.transport).toBe(7)
+    expect(options.httpClient).toBeUndefined()
+})
 
 describe('registerEvent', () => {
     test('attaches exactly one handler and removes it on unmount', async () => {
