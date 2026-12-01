@@ -129,14 +129,18 @@ Entra as though it were an Entra token. Future device read endpoints need a sepa
 application-authenticated downstream call, after checking the device's exact allowed
 installation. Preserve delegated-user calls for normal users.
 
-- **SARA:** the companion change adds `Role.ReadOnly.<CODE>` for inspection list and
-  detail GETs. Existing `Role.Observer.<CODE>` also permits feedback, so it is not the
-  strict read-only application contract. Deploy the SARA change before creating the
-  new roles with `Application` membership and assigning approved installations to the
-  backend service principal. Confirm the resource identifier URI and use its
-  `/.default` scope, not a delegated scope. SARA's installation query parameter is a
-  filter, not a substitute for Flotilla's device authorization. Returned SAS image
-  links have their own lifetime and are not revoked by revoking a device credential.
+- **SARA:** reuse the existing installation-scoped `Role.Observer.<CODE>` roles.
+  Their analysis-feedback permissions are accepted for this use case; these are not
+  strictly read-only roles. No new SARA role or authorization policy is needed.
+  Verify app-only Observer behavior against the deployed API, enable `Application`
+  membership on the approved existing roles while preserving their `User` membership
+  and role IDs, and assign only approved installations to the backend service
+  principal. Confirm the resource identifier URI and use its `/.default` scope, not a
+  delegated scope. SARA's installation query parameter is a filter, not a substitute
+  for Flotilla's device authorization. Returned SAS image links have their own lifetime
+  and are not revoked by revoking a device credential. This foundation does not yet
+  expose analysis feedback to devices; accepting that downstream permission does not
+  enable Flotilla's separate Teams-feedback endpoint or any robot commands.
 - **Infrastructure:** the companion role-provisioning changes in
   `equinor/robotics-infrastructure/automation/appRegistration` support explicit
   application membership and dry-run-first service-principal assignments. Assignments
@@ -156,7 +160,7 @@ grant is not necessarily isolated to the backend alone. Neither this feature fla
 the companion code changes create or verify live Entra grants.
 
 Before enabling actual dashboard reads, verify application tokens against the deployed
-APIs, out-of-installation and mutation denials, frontend credential handling, and
+APIs, out-of-installation and unauthorized mutation denials, frontend credential handling, and
 read-authorized SignalR subscriptions and revocation. Keep device dashboard access
 unavailable until those prerequisites are met.
 
