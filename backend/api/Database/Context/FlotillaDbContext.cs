@@ -23,9 +23,13 @@ namespace Api.Database.Context
         public DbSet<InspectionArea> InspectionAreas => Set<InspectionArea>();
         public DbSet<ExclusionArea> ExclusionAreas => Set<ExclusionArea>();
         public DbSet<UserInfo> UserInfos => Set<UserInfo>();
+        public DbSet<DashboardDevice> DashboardDevices => Set<DashboardDevice>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<DashboardDevice>().HasIndex(d => d.CredentialHash).IsUnique();
+            modelBuilder.Entity<DashboardDevice>().HasMany(d => d.Installations).WithMany();
+
             // https://docs.microsoft.com/en-us/ef/core/modeling/owned-entities
             // https://docs.microsoft.com/en-us/ef/core/modeling/owned-entities#collections-of-owned-types
             modelBuilder.Entity<MissionTask>(missionTaskEntity =>

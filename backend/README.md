@@ -80,6 +80,86 @@ The backend validates access tokens against Microsoft Entra ID by default. `Auth
 
 This is not a way to turn authentication off — issuer, audience, signature, lifetime and roles are validated under either value. An `http://` authority is accepted only in the `Local` and `IntegrationTest` environments and fails at startup anywhere else. Note that the frontend still signs in against Entra ID; only the backend is covered here.
 
+### Dashboard device credentials (backend foundation)
+
+Dashboard devices have a separate, opt-in authentication scheme. This first milestone
+provides credential issuance, inspection of effective installation permissions, and
+revocation. **It does not yet enable the dashboard frontend, business-data endpoints,
+SignalR, or downstream SARA/Pointilla access for devices.** Existing endpoints continue
+using Entra/OIDC bearer authentication; a device credential cannot call them, including
+`POST /submit-feedback`, even though that endpoint accepts the existing `Role.Any` policy.
+
+Apply the `AddDashboardDevices` database migration before enabling
+`DashboardDevices__Enabled=true`. It is **false by default**. With the feature enabled:
+
+| Endpoint | Authentication | Behavior |
+| --- | --- | --- |
+| `POST /auth/devices` | Existing Entra/OIDC token with `Role.Admin` | Issues a credential, returned only in this response |
+| `GET /auth/devices` | Existing Entra/OIDC token with `Role.Admin` | Lists device metadata, scope, expiry and revocation; never credentials or hashes |
+| `DELETE /auth/devices/{id}` | Existing Entra/OIDC token with `Role.Admin` | Revokes the credential, retaining the device record |
+| `GET /auth/devices/me` | Device credential in `Authorization: Bearer <credential>` | Returns the existing user-roles response shape, with only installation read access |
+
+Issuance requires `name` (1-100 characters), `installationCodes` (existing
+three-character ASCII alphanumeric codes), and an explicit future `expiresAt`
+timestamp. Codes are normalized and deduplicated. There is no implicit lifetime,
+administrator permission, or all-installations option. Use a distinct credential per
+screen. To rotate or replace a lost credential, issue a replacement and revoke the old
+device record.
+
+Credentials contain 256 random bits; only their SHA-256 hashes are persisted.
+Authentication reads the database on every request and rejects expired, revoked,
+unknown, or unscoped devices. Revocation blocks subsequent authentication, not an
+already-running request. No cookies, refresh tokens, JWT signing keys, or query-string
+credentials are used. Credential responses are marked `Cache-Control: no-store`.
+Keep the credential in an approved OS-protected store on the display computer, send it
+only over HTTPS, and do not put it in URLs, frontend build configuration, browser
+localStorage, logs, or source control. This is a bearer credential: copying it copies
+access; it is not proof of device compliance or hardware binding.
+
+Disabling the feature rejects all device authentication and hides the management
+endpoints from authenticated administrators. Device credentials are deliberately not
+registered as a fallback to ordinary JWT authentication. Future read endpoints must
+explicitly opt in to the `DashboardDevice` scheme and enforce their resource's
+installation scope; do not enable this scheme globally on `Role.Any`.
+
+#### Downstream application-permission prerequisites
+
+The device identity is local to Flotilla. It must not be sent to SARA, Pointilla, or
+Entra as though it were an Entra token. Future device read endpoints need a separate
+application-authenticated downstream call, after checking the device's exact allowed
+installation. Preserve delegated-user calls for normal users.
+
+- **SARA:** the companion change adds `Role.ReadOnly.<CODE>` for inspection list and
+  detail GETs. Existing `Role.Observer.<CODE>` also permits feedback, so it is not the
+  strict read-only application contract. Deploy the SARA change before creating the
+  new roles with `Application` membership and assigning approved installations to the
+  backend service principal. Confirm the resource identifier URI and use its
+  `/.default` scope, not a delegated scope. SARA's installation query parameter is a
+  filter, not a substitute for Flotilla's device authorization. Returned SAS image
+  links have their own lifetime and are not revoked by revoking a device credential.
+- **Infrastructure:** the companion role-provisioning changes in
+  `equinor/robotics-infrastructure/automation/appRegistration` support explicit
+  application membership and dry-run-first service-principal assignments. Assignments
+  require verified service-principal **object IDs** and application-role IDs; they are
+  not Azure subscription RBAC grants or group assignments. Review existing broader
+  grants as Entra application permissions are additive.
+- **Pointilla:** application-read support, the correct API registration, role values,
+  resource identifier URI/audience, and consent authority still need owner confirmation.
+  Flotilla currently calls POMAS with a delegated `access_as_user` scope. Do not
+  substitute a Pointilla frontend/BFF registration or blindly change that scope to
+  `/.default`.
+
+The backend already has an environment-specific workload identity. Confirm its deployed
+federation and downstream assignments before relying on it; infrastructure currently
+uses the `robotics` Kubernetes service account across multiple workloads, so an added
+grant is not necessarily isolated to the backend alone. Neither this feature flag nor
+the companion code changes create or verify live Entra grants.
+
+Before enabling actual dashboard reads, verify application tokens against the deployed
+APIs, out-of-installation and mutation denials, frontend credential handling, and
+read-authorized SignalR subscriptions and revocation. Keep device dashboard access
+unavailable until those prerequisites are met.
+
 ### Robot registration and installation permissions
 
 In `Local` (used by Tilt), MQTT automatically registers robots and updates their

@@ -1,4 +1,6 @@
+using Api.Authentication;
 using Api.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Identity.Abstractions;
 using Microsoft.Identity.Web;
@@ -77,6 +79,13 @@ namespace Api.Configurations
             }
 
             ConfigureSignalRQueryStringToken(services);
+
+            services
+                .AddAuthentication()
+                .AddScheme<AuthenticationSchemeOptions, DashboardDeviceAuthenticationHandler>(
+                    DashboardDeviceAuthenticationHandler.SchemeName,
+                    _ => { }
+                );
 
             return services;
         }

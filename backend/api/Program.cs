@@ -71,6 +71,7 @@ if (openTelemetryEnabled)
 }
 
 builder.Services.AddScoped<IAccessRoleService, AccessRoleService>();
+builder.Services.AddScoped<IDashboardDeviceService, DashboardDeviceService>();
 
 builder.Services.AddScoped<IRobotService, RobotService>();
 
