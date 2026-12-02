@@ -305,7 +305,7 @@ namespace Api.Services
 
             try
             {
-                var isarMission = await isarService.StartMission(robot, queuedMissionRun);
+                await isarService.StartMission(robot, queuedMissionRun);
             }
             catch (HttpRequestException e)
             {

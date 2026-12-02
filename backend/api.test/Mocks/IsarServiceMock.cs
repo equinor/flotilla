@@ -13,7 +13,7 @@ namespace Api.Test.Mocks
         public bool isStartCalled = false;
         public bool isStarted = false;
 
-        public async Task<IsarMission> StartMission(Robot robot, MissionRun mission)
+        public async Task StartMission(Robot robot, MissionRun mission)
         {
             isStartCalled = true;
             var startMissionStatuses = new List<RobotStatus>
@@ -35,15 +35,6 @@ namespace Api.Test.Mocks
 
             await Task.Run(() => Thread.Sleep(1));
             isStarted = true;
-
-            var isarServiceMissionResponse = new IsarMission(
-                new IsarStartMissionResponse
-                {
-                    MissionId = System.Guid.NewGuid().ToString(),
-                    Tasks = [],
-                }
-            );
-            return isarServiceMissionResponse;
         }
 
         public async Task ReturnHome(Robot robot)

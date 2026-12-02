@@ -640,10 +640,10 @@ namespace Api.EventHandlers
 
         private async Task OnIsarTaskUpdate(IsarTaskMessage task)
         {
-            IsarTaskStatus status;
+            Database.Models.TaskStatus status;
             try
             {
-                status = IsarTask.StatusFromString(task.Status);
+                status = MissionTask.StatusFromString(task.Status);
             }
             catch (ArgumentException e)
             {

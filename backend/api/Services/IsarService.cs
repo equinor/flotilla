@@ -9,7 +9,7 @@ namespace Api.Services
 {
     public interface IIsarService
     {
-        public Task<IsarMission> StartMission(Robot robot, MissionRun missionRun);
+        public Task StartMission(Robot robot, MissionRun missionRun);
 
         public Task ReturnHome(Robot robot);
 
@@ -38,7 +38,7 @@ namespace Api.Services
     {
         public const string ServiceName = "IsarApi";
 
-        public async Task<IsarMission> StartMission(Robot robot, MissionRun missionRun)
+        public async Task StartMission(Robot robot, MissionRun missionRun)
         {
             var isarMissionDefinition = new
             {
@@ -90,14 +90,11 @@ namespace Api.Services
                 throw new JsonException("Failed to deserialize mission from ISAR");
             }
 
-            var isarMission = new IsarMission(isarMissionResponse);
-
             logger.LogInformation(
                 "ISAR Mission '{MissionId}' started on robot '{RobotId}'",
-                isarMission.IsarMissionId,
+                isarMissionResponse.MissionId,
                 robot.Id
             );
-            return isarMission;
         }
 
         public async Task ReturnHome(Robot robot)
