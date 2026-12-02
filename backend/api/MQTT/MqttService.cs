@@ -47,10 +47,6 @@ namespace Api.Mqtt
             _mqttClient = mqttFactory.CreateManagedMqttClient();
             _eventAggregatorSingletonService = eventAggregatorSingletonService;
 
-            /*_notProduction = !(
-                config.GetValue<string?>("ASPNETCORE_ENVIRONMENT") ?? "Production"
-            ).Equals("Production", StringComparison.OrdinalIgnoreCase);*/
-
             var mqttConfig = config.GetSection("Mqtt");
             string password = mqttConfig.GetValue<string>("Password") ?? "";
             string username = mqttConfig.GetValue<string>("Username") ?? "";

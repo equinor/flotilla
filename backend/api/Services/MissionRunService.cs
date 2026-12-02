@@ -34,8 +34,6 @@ namespace Api.Services
 
         public Task<MissionRun?> ReadNextScheduledMissionRun(string robotId, bool readOnly = true);
 
-        public bool IncludesUnsupportedInspectionType(MissionRun missionRun);
-
         public Task<MissionRun> UpdateMissionRunStatus(
             string missionId,
             MissionStatus missionStatus,
@@ -198,7 +196,7 @@ namespace Api.Services
                 );
         }
 
-        public bool IncludesUnsupportedInspectionType(MissionRun missionRun)
+        private bool IncludesUnsupportedInspectionType(MissionRun missionRun)
         {
             if (missionRun.Robot.RobotCapabilities == null)
                 return false;

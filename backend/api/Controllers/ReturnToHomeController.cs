@@ -1,6 +1,5 @@
 ﻿using Api.Controllers.Models;
 using Api.Services;
-using Api.Services.Models;
 using Api.Utilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +9,7 @@ namespace Api.Controllers
     [ApiController]
     [Route("return-to-home")]
     public class ReturnToHomeController(
-        ILogger<RobotController> logger,
+        ILogger<ReturnToHomeController> logger,
         IRobotService robotService,
         IIsarService isarService
     ) : ControllerBase

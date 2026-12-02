@@ -55,25 +55,6 @@ namespace Api.Services
             return await query.FirstOrDefaultAsync(a => a.Id.Equals(id));
         }
 
-        public async Task<IEnumerable<Plant>> ReadByInstallation(
-            string installationCode,
-            bool readOnly = true
-        )
-        {
-            var installation = await installationService.ReadByInstallationCode(
-                installationCode,
-                readOnly: true
-            );
-            if (installation == null)
-            {
-                return [];
-            }
-            var query = await GetPlants(readOnly: readOnly);
-            return await query
-                .Where(a => a.Installation != null && a.Installation.Id.Equals(installation.Id))
-                .ToListAsync();
-        }
-
         public async Task<Plant?> ReadByInstallationAndPlantCode(
             Installation installation,
             string plantCode,

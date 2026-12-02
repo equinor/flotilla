@@ -45,7 +45,7 @@ namespace Api.Test.Security
                 isar.Object
             );
             var returnHome = new ReturnToHomeController(
-                NullLogger<RobotController>.Instance,
+                NullLogger<ReturnToHomeController>.Instance,
                 robots.Object,
                 isar.Object
             );
