@@ -1,8 +1,5 @@
 ﻿using System.Text.Json;
-using Api.Controllers.Models;
 using Api.Database.Models;
-using Api.Services.Events;
-using Api.Services.Models;
 using Api.Utilities;
 
 namespace Api.Services

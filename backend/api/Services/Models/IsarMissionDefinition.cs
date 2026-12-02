@@ -9,37 +9,23 @@ namespace Api.Services.Models
     /// <summary>
     ///     The input ISAR expects as a mission description in the /schedule/start-mission endpoint
     /// </summary>
-    public struct IsarMissionDefinition
+    public struct IsarMissionDefinition(MissionRun missionRun)
     {
         [JsonPropertyName("id")]
-        public string? Id { get; set; }
+        public string? Id { get; set; } = missionRun.Id;
 
         [JsonPropertyName("name")]
-        public string? Name { get; set; }
+        public string? Name { get; set; } = missionRun.Name;
 
         [JsonPropertyName("tasks")]
-        public List<IsarTaskDefinition> Tasks { get; set; }
-
-        public IsarMissionDefinition(List<IsarTaskDefinition> tasks)
-        {
-            Name = null;
-            Tasks = tasks;
-        }
-
-        public IsarMissionDefinition(MissionRun missionRun)
-        {
-            Id = missionRun.Id;
-            Name = missionRun.Name;
-            // Filtering on status to remove completed tasks in case it is a resumed mission
-            Tasks =
-            [
-                .. missionRun
-                    .Tasks.Where(task =>
-                        task.Status != TaskStatus.Successful && task.Status != TaskStatus.Failed
-                    )
-                    .Select(task => new IsarTaskDefinition(task)),
-            ];
-        }
+        public List<IsarTaskDefinition> Tasks { get; set; } =
+        [
+            .. missionRun
+                .Tasks.Where(task =>
+                    task.Status != TaskStatus.Successful && task.Status != TaskStatus.Failed
+                )
+                .Select(task => new IsarTaskDefinition(task)),
+        ];
     }
 
     public struct IsarTaskDefinition

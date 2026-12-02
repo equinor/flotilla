@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using Api.Database.Models;
 
 namespace Api.Controllers.Models
 {
