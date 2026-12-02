@@ -1,11 +1,11 @@
 using System.Diagnostics.Metrics;
 using System.Threading.Tasks;
-using Api.Controllers.Models;
 using Api.Database.Models;
 using Api.EventHandlers;
 using Api.Mqtt.MessageModels;
 using Api.Services;
 using Api.Services.Events;
+using Api.Services.Models;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using Api.Controllers.Models;
+using Api.Services.Models;
 #pragma warning disable CS8618
 namespace Api.Database.Models
 {

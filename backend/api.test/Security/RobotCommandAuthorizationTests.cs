@@ -36,8 +36,7 @@ namespace Api.Test.Security
                 robots.Object,
                 isar.Object,
                 Mock.Of<IInspectionAreaService>(),
-                Mock.Of<IErrorHandlingService>(),
-                new EventAggregatorSingletonService()
+                Mock.Of<IErrorHandlingService>()
             );
             var maintenance = new MaintenanceModeController(
                 NullLogger<RobotController>.Instance,

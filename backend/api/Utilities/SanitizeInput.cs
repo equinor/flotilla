@@ -16,31 +16,10 @@ namespace Api.Utilities
             return inputQuery;
         }
 
-        public static ScheduledMissionQuery SanitizeUserInput(ScheduledMissionQuery inputQuery)
-        {
-            inputQuery.RobotId = SanitizeUserInput(inputQuery.RobotId);
-            inputQuery.MissionSourceId = SanitizeUserInput(inputQuery.MissionSourceId);
-            inputQuery.InstallationCode = SanitizeUserInput(inputQuery.InstallationCode);
-            return inputQuery;
-        }
-
         public static CreateMissionQuery SanitizeUserInput(CreateMissionQuery inputQuery)
         {
             inputQuery.InstallationCode = SanitizeUserInput(inputQuery.InstallationCode);
             inputQuery.Name = SanitizeUserInput(inputQuery.Name);
-
-            return inputQuery;
-        }
-
-        public static CreateRobotQuery SanitizeUserInput(CreateRobotQuery inputQuery)
-        {
-            inputQuery.Name = SanitizeUserInput(inputQuery.Name);
-            inputQuery.IsarId = SanitizeUserInput(inputQuery.IsarId);
-            inputQuery.SerialNumber = SanitizeUserInput(inputQuery.SerialNumber);
-            inputQuery.CurrentInstallationCode = SanitizeUserInput(
-                inputQuery.CurrentInstallationCode
-            );
-            inputQuery.Host = SanitizeUserInput(inputQuery.Host);
 
             return inputQuery;
         }
@@ -55,11 +34,6 @@ namespace Api.Utilities
                 inputQuery.MissionId == null ? null : SanitizeUserInput(inputQuery.MissionId);
 
             return inputQuery;
-        }
-
-        public static TimeOnly SanitizeUserInput(TimeOnly time)
-        {
-            return new TimeOnly(time.Hour, time.Minute, time.Second);
         }
 
         public static FeedbackQuery SanitizeUserInput(FeedbackQuery inputQuery)

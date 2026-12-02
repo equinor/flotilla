@@ -1,6 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 
-namespace Api.Controllers.Models
+namespace Api.Services.Models
 {
     public struct CreateDocumentationQuery
     {
