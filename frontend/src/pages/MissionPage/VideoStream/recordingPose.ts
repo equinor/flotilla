@@ -2,7 +2,7 @@ import type { MissionRecordingMetadata } from 'models/MissionRecording'
 import type { Orientation } from 'models/Orientation'
 import { getRecordingTimestamp } from './recordingTime'
 
-export interface RecordedMapPose {
+interface RecordedMapPose {
     x: number
     y: number
     yawRadians: number
