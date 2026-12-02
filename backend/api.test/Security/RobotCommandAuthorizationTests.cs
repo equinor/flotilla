@@ -22,7 +22,6 @@ namespace Api.Test.Security
         [InlineData("maintenance")]
         [InlineData("release-maintenance")]
         [InlineData("return-home")]
-        [InlineData("return-home-timeout")]
         public async Task ReadableButNotWritableRobotCannotReceiveCommands(string command)
         {
             var robot = new Robot { Id = "robot" };
@@ -60,11 +59,7 @@ namespace Api.Test.Security
                 "maintenance" => await maintenance.SetMaintenanceMode(robot.Id),
                 "release-maintenance" => await maintenance.ReleaseMaintenanceMode(robot.Id),
                 "return-home" => await returnHome.ScheduleReturnToHomeMission(robot.Id),
-                _ => await returnHome.SetReturnHomeTimeout(
-                    robot.Id,
-                    new SetReturnHomeTimeoutQuery { Seconds = 60 },
-                    CancellationToken.None
-                ),
+                _ => throw new System.NotSupportedException(),
             };
 
             Assert.True(result is NotFoundResult or NotFoundObjectResult);

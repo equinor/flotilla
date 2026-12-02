@@ -77,34 +77,6 @@ namespace Api.Test.Services
         }
 
         [Fact]
-        public async Task SetReturnHomeTimeoutThrowsRobotBusyExceptionWhenIsarReturnsConflict()
-        {
-            var isarService = CreateIsarService(HttpStatusCode.Conflict);
-
-            await Assert.ThrowsAsync<RobotBusyException>(() =>
-                isarService.SetReturnHomeTimeout(
-                    CreateRobot(),
-                    30,
-                    TestContext.Current.CancellationToken
-                )
-            );
-        }
-
-        [Fact]
-        public async Task SetReturnHomeTimeoutThrowsCommunicationExceptionWhenIsarReturnsServerError()
-        {
-            var isarService = CreateIsarService(HttpStatusCode.InternalServerError);
-
-            await Assert.ThrowsAsync<IsarCommunicationException>(() =>
-                isarService.SetReturnHomeTimeout(
-                    CreateRobot(),
-                    30,
-                    TestContext.Current.CancellationToken
-                )
-            );
-        }
-
-        [Fact]
         public async Task StopMissionDoesNotThrowWhenIsarReturnsConflict()
         {
             var isarService = CreateIsarService(HttpStatusCode.Conflict);

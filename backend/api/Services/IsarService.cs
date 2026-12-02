@@ -13,12 +13,6 @@ namespace Api.Services
 
         public Task ReturnHome(Robot robot);
 
-        public Task SetReturnHomeTimeout(
-            Robot robot,
-            int seconds,
-            CancellationToken cancellationToken = default
-        );
-
         public Task StopMission(Robot robot);
 
         public Task PauseMission(Robot robot);
@@ -142,32 +136,6 @@ namespace Api.Services
                 string errorResponse = await response.Content.ReadAsStringAsync();
                 logger.LogError("{Message}: {ErrorResponse}", message, errorResponse);
                 throw new MissionException(message, statusCode);
-            }
-        }
-
-        public async Task SetReturnHomeTimeout(
-            Robot robot,
-            int seconds,
-            CancellationToken cancellationToken = default
-        )
-        {
-            using var response = await CallApi(
-                HttpMethod.Post,
-                robot.IsarUri,
-                "schedule/set-return-home-timeout",
-                new { seconds },
-                cancellationToken
-            );
-
-            if (response.StatusCode == HttpStatusCode.Conflict)
-                throw new RobotBusyException("ISAR could not set the return-home timeout");
-
-            if (!response.IsSuccessStatusCode)
-            {
-                (string message, _) = GetErrorDescriptionForFailedIsarRequest(response);
-                string errorResponse = await response.Content.ReadAsStringAsync(cancellationToken);
-                logger.LogError("{Message}: {ErrorResponse}", message, errorResponse);
-                throw new IsarCommunicationException(message);
             }
         }
 
