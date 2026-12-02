@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Linq;
 using System.Threading.Tasks;
-using Api.Controllers.Models;
 using Api.Database.Context;
 using Api.Database.Models;
 using Api.Services;
+using Api.Services.Models;
 using Api.Test.Database;
 using Api.Utilities;
 using Microsoft.Extensions.DependencyInjection;

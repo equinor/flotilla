@@ -1,6 +1,6 @@
 ﻿using System.Text.Json.Serialization;
-using Api.Controllers.Models;
 using Api.Database.Models;
+using Api.Services.Models;
 
 namespace Api.Mqtt.MessageModels
 {

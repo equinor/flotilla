@@ -1,7 +1,6 @@
 ﻿using Api.Controllers.Models;
 using Api.Database.Models;
 using Api.Services;
-using Api.Services.Events;
 using Api.Utilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,8 +14,7 @@ namespace Api.Controllers
         IRobotService robotService,
         IIsarService isarService,
         IInspectionAreaService inspectionAreaService,
-        IErrorHandlingService errorHandlingService,
-        EventAggregatorSingletonService eventAggregatorSingletonService
+        IErrorHandlingService errorHandlingService
     ) : ControllerBase
     {
         /// <summary>
@@ -91,134 +89,6 @@ namespace Api.Controllers
 
             var robotResponse = new RobotResponse(robot);
             logger.LogInformation("Successful GET of robot with id={id}", id);
-            return Ok(robotResponse);
-        }
-
-        /// <summary>
-        ///     Create robot and add to database
-        /// </summary>
-        /// <remarks>
-        ///     <para> This query creates a robot and adds it to the database </para>
-        /// </remarks>
-        [HttpPost]
-        [Authorize(Policy = Role.Admin)]
-        [ProducesResponseType(typeof(RobotResponse), StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
-        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<ActionResult<RobotResponse>> CreateRobot(
-            [FromBody] CreateRobotQuery robotQuery
-        )
-        {
-            robotQuery = Sanitize.SanitizeUserInput(robotQuery);
-
-            logger.LogInformation("Creating new robot");
-            var newRobot = await robotService.CreateFromQuery(robotQuery);
-            var robotResponses = new RobotResponse(newRobot);
-
-            logger.LogInformation("Successfully created new robot");
-            return CreatedAtAction(nameof(GetRobotById), new { id = newRobot.Id }, robotResponses);
-        }
-
-        /// <summary>
-        ///     Updates a robot in the database
-        /// </summary>
-        /// <remarks>
-        /// </remarks>
-        /// <response code="200"> The robot was successfully updated </response>
-        /// <response code="400"> The robot data is invalid </response>
-        /// <response code="404"> There was no robot with the given ID in the database </response>
-        [HttpPut]
-        [Authorize(Policy = Role.Admin)]
-        [Route("{id}")]
-        [ProducesResponseType(typeof(RobotResponse), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<ActionResult<RobotResponse>> UpdateRobot(
-            [FromRoute] string id,
-            [FromBody] Robot robot
-        )
-        {
-            id = Sanitize.SanitizeUserInput(id);
-
-            logger.LogInformation("Updating robot with id={Id}", id);
-
-            if (!ModelState.IsValid)
-            {
-                return BadRequest("Invalid data");
-            }
-
-            if (id != robot.Id)
-            {
-                logger.LogWarning("Id: {Id} not corresponding to updated robot", id);
-                return BadRequest("Inconsistent Id");
-            }
-
-            await robotService.Update(robot);
-            var robotResponse = new RobotResponse(robot);
-            logger.LogInformation("Successful PUT of robot to database");
-
-            return Ok(robotResponse);
-        }
-
-        /// <summary>
-        ///     Updates a specific field of a robot in the database
-        /// </summary>
-        /// <remarks>
-        /// </remarks>
-        /// <response code="200"> The robot was successfully updated </response>
-        /// <response code="400"> The robot data is invalid </response>
-        /// <response code="404"> There was no robot with the given ID in the database </response>
-        /// /// <response code="404"> The given field name is not valid </response>
-        [HttpPut]
-        [Authorize(Policy = Role.Admin)]
-        [Route("{id}/{fieldName}")]
-        [ProducesResponseType(typeof(RobotResponse), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<ActionResult<RobotResponse>> UpdateRobotField(
-            [FromRoute] string id,
-            [FromRoute] string fieldName,
-            [FromBody] UpdateRobotQuery query
-        )
-        {
-            id = Sanitize.SanitizeUserInput(id);
-            query = Sanitize.SanitizeUserInput(query);
-
-            logger.LogInformation("Updating robot with id={Id}", id);
-
-            if (!ModelState.IsValid)
-                return BadRequest("Invalid data");
-
-            var robot = await robotService.ReadById(id, readOnly: true);
-            if (robot == null)
-            {
-                string errorMessage = $"No robot with id: {id} could be found";
-                logger.LogError("{Message}", errorMessage);
-                return NotFound(errorMessage);
-            }
-
-            switch (fieldName)
-            {
-                case "missionId":
-                    await robotService.UpdateCurrentMissionId(id, query.MissionId);
-                    robot.CurrentMissionId = query.MissionId;
-                    break;
-                default:
-                    return NotFound($"Could not find any field with name {fieldName}");
-            }
-
-            var robotResponse = new RobotResponse(robot);
-            logger.LogInformation("Successful PUT of robot to database");
-
             return Ok(robotResponse);
         }
 
@@ -343,62 +213,6 @@ namespace Api.Controllers
                 return NotFound($"Robot with id {id} not found");
             }
             var robotResponse = new RobotResponse(robot);
-            return Ok(robotResponse);
-        }
-
-        /// <summary>
-        ///     Updates a robot's status in the database
-        /// </summary>
-        /// <remarks>
-        /// </remarks>
-        /// <response code="200"> The robot status was successfully updated </response>
-        /// <response code="400"> The robot data is invalid </response>
-        /// <response code="404"> There was no robot with the given ID in the database </response>
-        [HttpPut]
-        [Authorize(Policy = Role.Admin)]
-        [Route("{id}/status")]
-        [ProducesResponseType(typeof(RobotResponse), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<ActionResult<RobotResponse>> UpdateRobotStatus(
-            [FromRoute] string id,
-            [FromBody] RobotStatus robotStatus
-        )
-        {
-            id = Sanitize.SanitizeUserInput(id);
-
-            logger.LogInformation("Updating robot status with id={Id}", id);
-
-            if (!ModelState.IsValid)
-                return BadRequest("Invalid data");
-
-            var robot = await robotService.ReadById(id, readOnly: true);
-            if (robot == null)
-            {
-                string errorMessage = $"No robot with id: {id} could be found";
-                logger.LogError("{Message}", errorMessage);
-                return NotFound(errorMessage);
-            }
-
-            await robotService.UpdateRobotStatus(id, robotStatus);
-            robot.Status = robotStatus;
-            logger.LogInformation("Successfully updated robot {RobotId}", robot.Id);
-
-            var robotResponse = new RobotResponse(robot);
-
-            var startMissionStatuses = new List<RobotStatus>
-            {
-                RobotStatus.Available,
-                RobotStatus.Home,
-                RobotStatus.ReturnHomePaused,
-                RobotStatus.ReturningHome,
-            };
-            if (startMissionStatuses.Contains(robotStatus))
-                eventAggregatorSingletonService.Publish(new RobotReadyForMissionsEventArgs(robot));
-
             return Ok(robotResponse);
         }
 
