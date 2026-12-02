@@ -2,7 +2,7 @@ import { MapContainer, Polygon } from 'react-leaflet'
 import AuthTileLayer from './PointillaMap'
 import 'leaflet/dist/leaflet.css'
 import L, { LatLngBoundsExpression } from 'leaflet'
-import { useEffect, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import { PointillaMapInfo } from 'models/PointillaMapInfo'
 import styled, { createGlobalStyle } from 'styled-components'
 import { MapCompass } from 'utils/MapCompass'
@@ -17,8 +17,6 @@ import { RobotWithoutTelemetry } from 'models/Robot'
 import { Pose } from 'models/Pose'
 import { Task } from 'models/Task'
 import { InspectionData } from 'models/InspectionRecord'
-import { RecordedRobotMarker } from './RecordedRobotMarker'
-import type { RecordedMapPose } from '../VideoStream/recordingPose'
 
 export const LeafletTooltipStyles = createGlobalStyle`
     .leaflet-tooltip.circleLabel {
@@ -58,7 +56,7 @@ type PlantMapProps = {
     tasks: Task[]
     robot: RobotWithoutTelemetry
     showLiveRobotPosition: boolean
-    recordedPose?: RecordedMapPose
+    recordedRobotMarker?: ReactNode
 }
 
 type MissionDefinitionPlantMapProps = {
@@ -133,7 +131,14 @@ const LiveRobotMarker = ({ map, robot }: { map: L.Map | null; robot: RobotWithou
     return null
 }
 
-export function PlantMap({ plantCode, floorId, tasks, robot, showLiveRobotPosition, recordedPose }: PlantMapProps) {
+export function PlantMap({
+    plantCode,
+    floorId,
+    tasks,
+    robot,
+    showLiveRobotPosition,
+    recordedRobotMarker,
+}: PlantMapProps) {
     const [mapInfo, setMapInfo] = useState<PointillaMapInfo | undefined>(undefined)
     const [map, setMap] = useState<L.Map | null>(null)
     const backendApi = useBackendApi()
@@ -183,7 +188,7 @@ export function PlantMap({ plantCode, floorId, tasks, robot, showLiveRobotPositi
             <LeafletTooltipStyles />
             <StyledMapContainer ref={setMap} attributionControl={false}>
                 {mapInfo && <AuthTileLayer mapInfo={mapInfo} />}
-                {mapInfo && !showLiveRobotPosition && recordedPose && <RecordedRobotMarker pose={recordedPose} />}
+                {mapInfo && !showLiveRobotPosition && recordedRobotMarker}
             </StyledMapContainer>
             <MapCompass />
             {showLiveRobotPosition && <LiveRobotMarker key={robot.id} map={map} robot={robot} />}

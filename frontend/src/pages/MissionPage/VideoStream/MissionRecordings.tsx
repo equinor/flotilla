@@ -12,6 +12,7 @@ import { RecordingPlayer, RecordingPlayerControls } from './RecordingPlayer'
 import { Camera, Cameras, DEFAULT_CAMERA_ASPECT_RATIO } from './CameraLayout'
 import { RecordingTimeline } from './RecordingTimeline'
 import { getRecordingTimestamp } from './recordingTime'
+import type { PlaybackTimestampStore } from './playbackTimestampStore'
 import { useLanguageContext } from 'contexts/LanguageContext'
 import { SignalREventLabels, useSignalRContext } from 'contexts/SignalRContext'
 
@@ -41,10 +42,10 @@ const PlaybackControls = styled.div`
 
 interface MissionRecordingsProps {
     mission: Pick<Mission, 'id' | 'installationCode' | 'startTime' | 'endTime' | 'tasks'>
-    onPlaybackTimestampChange: (timestamp: number | undefined) => void
+    playbackTimestamps: PlaybackTimestampStore
 }
 
-export const MissionRecordings = ({ mission, onPlaybackTimestampChange }: MissionRecordingsProps) => {
+export const MissionRecordings = ({ mission, playbackTimestamps }: MissionRecordingsProps) => {
     const saraApi = useSaraApi()
     const queryClient = useQueryClient()
     const { registerEvent, connectionReady } = useSignalRContext()
@@ -85,8 +86,10 @@ export const MissionRecordings = ({ mission, onPlaybackTimestampChange }: Missio
             : playbackTimestamp
 
     useEffect(() => {
-        onPlaybackTimestampChange(hasPlayableCamera ? selectedTimestamp : undefined)
-    }, [hasPlayableCamera, onPlaybackTimestampChange, selectedTimestamp])
+        playbackTimestamps.setTimestamp(hasPlayableCamera ? selectedTimestamp : undefined)
+    }, [hasPlayableCamera, playbackTimestamps, selectedTimestamp])
+
+    useEffect(() => () => playbackTimestamps.setTimestamp(undefined), [playbackTimestamps])
 
     useEffect(() => {
         if (!connectionReady) return
