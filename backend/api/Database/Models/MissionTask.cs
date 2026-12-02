@@ -113,17 +113,19 @@ namespace Api.Database.Models
             };
         }
 
-        public void UpdateStatus(IsarTaskStatus isarStatus)
+        public static TaskStatus StatusFromString(string isarStatus)
         {
-            Status = isarStatus switch
+            return isarStatus switch
             {
-                IsarTaskStatus.NotStarted => TaskStatus.NotStarted,
-                IsarTaskStatus.InProgress => TaskStatus.InProgress,
-                IsarTaskStatus.Successful => TaskStatus.Successful,
-                IsarTaskStatus.Cancelled => TaskStatus.Cancelled,
-                IsarTaskStatus.Paused => TaskStatus.Paused,
-                IsarTaskStatus.Failed => TaskStatus.Failed,
-                _ => throw new ArgumentException($"ISAR Task status '{isarStatus}' not supported"),
+                "successful" => TaskStatus.Successful,
+                "not_started" => TaskStatus.NotStarted,
+                "in_progress" => TaskStatus.InProgress,
+                "failed" => TaskStatus.Failed,
+                "cancelled" => TaskStatus.Cancelled,
+                "paused" => TaskStatus.Paused,
+                _ => throw new ArgumentException(
+                    $"Failed to parse task status '{isarStatus}' - not supported"
+                ),
             };
         }
     }

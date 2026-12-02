@@ -2,7 +2,6 @@
 using Api.Controllers.Models;
 using Api.Database.Context;
 using Api.Database.Models;
-using Api.Services.Models;
 using Api.Utilities;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +13,7 @@ namespace Api.Services
 
         public Task<MissionTask> UpdateMissionTaskStatus(
             string taskId,
-            IsarTaskStatus isarTaskStatus,
+            Database.Models.TaskStatus isarTaskStatus,
             string? errorDescription = null
         );
 
@@ -100,7 +99,7 @@ namespace Api.Services
 
         public async Task<MissionTask> UpdateMissionTaskStatus(
             string taskId,
-            IsarTaskStatus isarTaskStatus,
+            Database.Models.TaskStatus isarTaskStatus,
             string? errorDescription = null
         )
         {
@@ -112,9 +111,9 @@ namespace Api.Services
                 throw new MissionTaskNotFoundException(errorMessage);
             }
 
-            missionTask.UpdateStatus(isarTaskStatus);
+            missionTask.Status = isarTaskStatus;
 
-            if (isarTaskStatus == IsarTaskStatus.Failed && errorDescription != null)
+            if (isarTaskStatus == Database.Models.TaskStatus.Failed && errorDescription != null)
             {
                 missionTask.ErrorDescription = errorDescription;
             }
