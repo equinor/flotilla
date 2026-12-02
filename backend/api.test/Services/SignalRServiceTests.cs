@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.Authentication;
 using Api.Services;
 using Api.SignalRHubs;
 using Microsoft.AspNetCore.SignalR;
@@ -148,7 +149,84 @@ namespace Api.Test.Services
                         g.AddToGroupAsync("connection", "test-user", It.IsAny<CancellationToken>()),
                     Times.Once
                 );
+            else
+                groups.Verify(
+                    g =>
+                        g.AddToGroupAsync(
+                            "connection",
+                            SignalRHub.InteractiveGroup,
+                            It.IsAny<CancellationToken>()
+                        ),
+                    Times.Once
+                );
             groups.VerifyNoOtherCalls();
+        }
+
+        [Theory]
+        [InlineData("Production", "AAA")]
+        [InlineData("Local", "test-userAAA")]
+        public async Task DeviceJoinsReadScopeButNeverGlobalBroadcastGroup(
+            string environment,
+            string expectedGroup
+        )
+        {
+            Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", environment);
+            var user = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Role, "Role.ReadOnly.AAA")],
+                    DashboardDeviceAuthenticationHandler.SchemeName
+                )
+            );
+            var roles = new Mock<IAccessRoleService>(MockBehavior.Strict);
+            roles
+                .Setup(r => r.GetAllowedInstallationCodes(user, AccessMode.Read))
+                .ReturnsAsync(["AAA"]);
+            var context = new Mock<HubCallerContext>();
+            context.SetupGet(c => c.User).Returns(user);
+            context.SetupGet(c => c.ConnectionId).Returns("device");
+            var groups = new Mock<IGroupManager>();
+            using var hub = new SignalRHub(roles.Object, _configuration)
+            {
+                Context = context.Object,
+                Groups = groups.Object,
+            };
+
+            await hub.OnConnectedAsync();
+
+            groups.Verify(
+                g => g.AddToGroupAsync("device", expectedGroup, It.IsAny<CancellationToken>()),
+                Times.Once
+            );
+            groups.VerifyNoOtherCalls();
+            roles.Verify(r => r.GetAllowedInstallationCodes(user, AccessMode.Write), Times.Never);
+        }
+
+        [Theory]
+        [InlineData("Production", SignalRHub.InteractiveGroup)]
+        [InlineData("Local", "test-user")]
+        public async Task UnscopedEventsAreOnlyBroadcastToInteractiveUsers(
+            string environment,
+            string expectedGroup
+        )
+        {
+            Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", environment);
+            var recipient = new Mock<IClientProxy>();
+            recipient
+                .Setup(p =>
+                    p.SendCoreAsync("Alert", It.IsAny<object?[]>(), It.IsAny<CancellationToken>())
+                )
+                .Returns(Task.CompletedTask);
+            _clients.Setup(c => c.Group(expectedGroup)).Returns(recipient.Object);
+
+            await CreateService().SendMessageAsync("Alert", (string?)null, "unscoped");
+
+            _clients.Verify(c => c.Group(expectedGroup), Times.Once);
+            _clients.VerifyGet(c => c.All, Times.Never);
+            recipient.Verify(
+                p => p.SendCoreAsync("Alert", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()),
+                Times.Once
+            );
+            _clients.VerifyNoOtherCalls();
         }
 
         public void Dispose()

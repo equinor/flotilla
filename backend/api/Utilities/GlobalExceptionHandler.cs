@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Api.Services;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace Api.Utilities
@@ -39,6 +40,11 @@ namespace Api.Utilities
                 ),
                 IsarConflictException e => (StatusCodes.Status409Conflict, e.Message),
                 TeamsNotificationException => (StatusCodes.Status502BadGateway, null),
+                DashboardConfigurationException e => (
+                    StatusCodes.Status503ServiceUnavailable,
+                    e.Message
+                ),
+                DashboardDependencyException e => (StatusCodes.Status502BadGateway, e.Message),
                 IsarCommunicationException e => (
                     StatusCodes.Status500InternalServerError,
                     e.Message

@@ -1,4 +1,5 @@
-﻿using Api.Controllers.Models;
+﻿using Api.Authentication;
+using Api.Controllers.Models;
 using Api.Database.Models;
 using Api.Services;
 using Api.Services.Events;
@@ -26,7 +27,7 @@ namespace Api.Controllers
         ///     <para> This query gets all robots </para>
         /// </remarks>
         [HttpGet]
-        [Authorize(Policy = Role.Any)]
+        [DashboardRead]
         [ProducesResponseType(typeof(IList<RobotResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -46,7 +47,7 @@ namespace Api.Controllers
         /// </remarks>
         [HttpGet]
         [Route("installation-code/{installationCode}")]
-        [Authorize(Policy = Role.Any)]
+        [DashboardRead]
         [ProducesResponseType(typeof(IList<RobotResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -70,7 +71,7 @@ namespace Api.Controllers
         ///     <para> This query gets the robot with the specified id </para>
         /// </remarks>
         [HttpGet]
-        [Authorize(Policy = Role.Any)]
+        [DashboardRead]
         [Route("{id}")]
         [ProducesResponseType(typeof(RobotResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

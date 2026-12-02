@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using Api.Authentication;
 using Api.Controllers.Models;
 using Api.Database.Models;
 using Api.Services;
@@ -47,7 +48,7 @@ namespace Api.Controllers
         /// <para> This query gets all inspection areas in specified installation</para>
         /// </remarks>
         [HttpGet("installation/{installationCode}")]
-        [Authorize(Policy = Role.Any)]
+        [DashboardRead]
         [ProducesResponseType(typeof(IList<InspectionAreaResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

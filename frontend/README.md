@@ -41,6 +41,27 @@ To run the frontend in Docker, run the following from the repository root:
 docker compose up --build frontend
 ```
 
+## Device dashboards
+
+Open `<FRONTEND_BASE_ROUTE>/device` to set up a browser-only dashboard without employee sign-in.
+An administrator must first enable backend device access and issue a scoped credential with
+`POST /auth/devices`. Paste it once into the password field. The frontend validates
+`GET /auth/devices/me` before saving it in this browser profile, then offers only the
+credential's installations. Reloading restores and revalidates the saved device session.
+
+The credential is stored in local storage, not a cookie or an Entra client secret. Scripts
+running on this origin can read it: use a dedicated trusted browser profile and revoke the
+credential when retiring the device. **Forget device credential** clears local access;
+it does not revoke the server credential. If browser storage cannot be cleared, clear the
+site's browser data manually. Changes in another tab disconnect the current dashboard.
+
+Device mode only exposes setup and dashboard routes. Flotilla reads use bearer headers;
+SARA reads use the backend `/dashboard/sara` proxy instead of the direct SARA origin.
+Live updates use `/hub/device` with LongPolling, never a bearer token in a URL.
+401/403 responses disconnect the dashboard and clear its data cache. Other request failures
+show an unavailable/stale warning; reload after connectivity is restored.
+Normal employee sign-in, operator pages, and direct SARA access remain unchanged.
+
 ## Tests
 
 Keep frontend tests in `frontend/tests/`, with subfolders matching the source area

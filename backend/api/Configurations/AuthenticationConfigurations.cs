@@ -1,5 +1,11 @@
+using Api.Authentication;
+using Api.Controllers.Models;
 using Api.Services;
+using Api.SignalRHubs;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.Identity.Abstractions;
 using Microsoft.Identity.Web;
 
@@ -33,6 +39,24 @@ namespace Api.Configurations
         public static bool AllowsInsecureMetadata(this IHostEnvironment environment) =>
             environment.IsEnvironment(LocalEnvironment)
             || environment.IsEnvironment(IntegrationTestEnvironment);
+
+        public static HubEndpointConventionBuilder MapDashboardDeviceHub(
+            this IEndpointRouteBuilder endpoints
+        ) =>
+            endpoints
+                .MapHub<SignalRHub>("/hub/device", options =>
+                {
+                    options.Transports = HttpTransportType.LongPolling;
+                    options.LongPolling.PollTimeout = TimeSpan.FromSeconds(15);
+                    options.CloseOnAuthenticationExpiration = true;
+                })
+                .RequireAuthorization(
+                    new AuthorizeAttribute
+                    {
+                        AuthenticationSchemes = DashboardDeviceAuthenticationHandler.SchemeName,
+                        Policy = Role.Any,
+                    }
+                );
 
         /// <summary>
         /// Registers JWT bearer authentication, the token caches and the downstream
@@ -69,6 +93,14 @@ namespace Api.Configurations
                 .AddDownstreamApi(
                     PointillaService.ServiceName,
                     configuration.GetSection("Pointilla")
+                )
+                .AddDownstreamApi(
+                    DashboardApiClient.Sara,
+                    configuration.GetSection("DashboardDevices:Sara")
+                )
+                .AddDownstreamApi(
+                    DashboardApiClient.Pointilla,
+                    configuration.GetSection("DashboardDevices:Pointilla")
                 );
 
             if (configuration.UsesGenericOidc())
@@ -77,6 +109,13 @@ namespace Api.Configurations
             }
 
             ConfigureSignalRQueryStringToken(services);
+
+            services
+                .AddAuthentication()
+                .AddScheme<AuthenticationSchemeOptions, DashboardDeviceAuthenticationHandler>(
+                    DashboardDeviceAuthenticationHandler.SchemeName,
+                    _ => { }
+                );
 
             return services;
         }

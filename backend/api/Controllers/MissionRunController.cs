@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using Api.Authentication;
 using Api.Controllers.Models;
 using Api.Database.Models;
 using Api.Services;
@@ -22,7 +23,7 @@ namespace Api.Controllers
         ///     <para> This query gets all mission runs </para>
         /// </remarks>
         [HttpGet("")]
-        [Authorize(Policy = Role.Any)]
+        [DashboardRead]
         [ProducesResponseType(typeof(IList<MissionRunResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -72,7 +73,7 @@ namespace Api.Controllers
         ///     Lookup mission run by specified id.
         /// </summary>
         [HttpGet]
-        [Authorize(Policy = Role.Any)]
+        [DashboardRead]
         [Route("{id}")]
         [ProducesResponseType(typeof(MissionRunResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

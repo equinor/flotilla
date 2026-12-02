@@ -9,7 +9,8 @@ import { AlertIcon } from 'components/Header/AlertIcon'
 import { useNavigate } from 'react-router'
 import { phone_width, top_bar_height } from 'utils/constants'
 import { Installation } from 'models/Installation'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { AuthContext } from 'contexts/AuthContext'
 import { FeedbackDialog } from 'components/Dialogs/FeedbackDialog'
 import { useLanguageContext } from 'contexts/LanguageContext'
 import { useAlertContext } from 'contexts/AlertContext'
@@ -92,6 +93,7 @@ interface Props {
 }
 
 export const Header = ({ installation, minimal, fullWidth, showBanner = true }: Props) => {
+    const { isDevice, disconnectDevice } = useContext(AuthContext)
     const navigate = useNavigate()
     const { TranslateText } = useLanguageContext()
     const { banner, clearBanner } = useAlertContext()
@@ -101,7 +103,9 @@ export const Header = ({ installation, minimal, fullWidth, showBanner = true }: 
         <>
             <TopBarBackground>
                 <StyledTopBar id={FrontPageSectionId.TopBar} $fullWidth={fullWidth}>
-                    <TopBar.Header onClick={() => navigate(`/${installation?.installationCode || ''}`)}>
+                    <TopBar.Header
+                        onClick={() => navigate(isDevice ? '/device' : `/${installation?.installationCode || ''}`)}
+                    >
                         <AppWrapper>
                             <AppName>Flotilla</AppName>
                             {installation && <InstallationName>{installation.name}</InstallationName>}
@@ -109,7 +113,17 @@ export const Header = ({ installation, minimal, fullWidth, showBanner = true }: 
                     </TopBar.Header>
                     <TopBar.Actions>
                         <EdsProvider density="compact">
-                            {!minimal && (
+                            {isDevice && (
+                                <>
+                                    <Button onClick={() => navigate('/device')}>
+                                        {TranslateText('Choose dashboard installation')}
+                                    </Button>
+                                    <Button onClick={disconnectDevice}>
+                                        {TranslateText('Forget device credential')}
+                                    </Button>
+                                </>
+                            )}
+                            {!minimal && !isDevice && (
                                 <IconStyle>
                                     <Button
                                         variant="ghost_icon"

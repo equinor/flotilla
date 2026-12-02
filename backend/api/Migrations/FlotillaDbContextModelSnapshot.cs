@@ -45,6 +45,39 @@ namespace Api.Migrations
                     b.ToTable("AutoScheduleSkips");
                 });
 
+            modelBuilder.Entity("Api.Database.Models.DashboardDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CredentialHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CredentialHash")
+                        .IsUnique();
+
+                    b.ToTable("DashboardDevices");
+                });
+
             modelBuilder.Entity("Api.Database.Models.ExclusionArea", b =>
                 {
                     b.Property<string>("Id")
@@ -400,6 +433,21 @@ namespace Api.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("UserInfos");
+                });
+
+            modelBuilder.Entity("DashboardDeviceInstallation", b =>
+                {
+                    b.Property<Guid>("DashboardDeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InstallationsId")
+                        .HasColumnType("text");
+
+                    b.HasKey("DashboardDeviceId", "InstallationsId");
+
+                    b.HasIndex("InstallationsId");
+
+                    b.ToTable("DashboardDeviceInstallation");
                 });
 
             modelBuilder.Entity("Api.Database.Models.AutoScheduleSkip", b =>
@@ -1027,6 +1075,21 @@ namespace Api.Migrations
                     b.Navigation("CurrentInstallation");
 
                     b.Navigation("Documentation");
+                });
+
+            modelBuilder.Entity("DashboardDeviceInstallation", b =>
+                {
+                    b.HasOne("Api.Database.Models.DashboardDevice", null)
+                        .WithMany()
+                        .HasForeignKey("DashboardDeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.Database.Models.Installation", null)
+                        .WithMany()
+                        .HasForeignKey("InstallationsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Api.Database.Models.MissionRun", b =>

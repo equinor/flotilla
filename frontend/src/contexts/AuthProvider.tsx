@@ -1,15 +1,32 @@
 import { useMsal } from '@azure/msal-react'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { InteractionStatus } from '@azure/msal-browser'
 import { backendLoginRequest, saraLoginRequest } from 'api/AuthConfig'
 import { AuthContext } from './AuthContext'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
+import { DeviceAuthProvider } from './DeviceAuthProvider'
+import { readDeviceMode } from './DeviceSession'
 
 type Props = {
     children?: React.ReactNode
 }
 
-export const AuthProvider = ({ children }: Props) => {
+export const AuthProvider = ({
+    children,
+    onSessionCleared,
+    initialDeviceMode,
+}: Props & { onSessionCleared: () => void; initialDeviceMode?: ReturnType<typeof readDeviceMode> }) => {
+    const [deviceMode] = useState(() => initialDeviceMode ?? readDeviceMode())
+    return deviceMode.enabled ? (
+        <DeviceAuthProvider initial={deviceMode} onSessionCleared={onSessionCleared}>
+            {children}
+        </DeviceAuthProvider>
+    ) : (
+        <UserAuthProvider>{children}</UserAuthProvider>
+    )
+}
+
+const UserAuthProvider = ({ children }: Props) => {
     const { instance, accounts, inProgress } = useMsal()
 
     const isAuthenticated = !!(instance.getActiveAccount() ?? accounts[0])

@@ -6,6 +6,7 @@ using Api.Test.Database;
 using Api.Test.Mocks;
 using Hangfire;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -82,6 +83,10 @@ namespace Api.Test
                         TestAuthHandler.AuthenticationScheme,
                         options => { }
                     );
+                services.Configure<JwtBearerOptions>(
+                    JwtBearerDefaults.AuthenticationScheme,
+                    options => options.ForwardAuthenticate = TestAuthHandler.AuthenticationScheme
+                );
             });
         }
     }

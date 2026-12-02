@@ -83,7 +83,9 @@ namespace Api.Services
                         .Clients.Group(installationCode.ToUpper(CultureInfo.CurrentCulture))
                         .SendAsync(label, "all", message);
                 else
-                    await _signalRHub.Clients.All.SendAsync(label, "all", message);
+                    await _signalRHub
+                        .Clients.Group(SignalRHub.InteractiveGroup)
+                        .SendAsync(label, "all", message);
             }
 
             await Task.CompletedTask;
