@@ -426,5 +426,8 @@
     "Finding": "Finding",
     "No finding": "No finding",
     "Index": "Index",
-    "Show data until selected date": "Show data until selected date"
+    "Show data until selected date": "Show data until selected date",
+    "Leak": "Leak",
+    "Leak detected": "Leak detected",
+    "No leak detected": "No leak detected"
 }
