@@ -82,12 +82,15 @@ This is not a way to turn authentication off — issuer, audience, signature, li
 
 ### Robot registration and installation permissions
 
-In `Local` (used by Tilt), MQTT automatically registers robots and updates their
-host/port. The installation must already exist. Keep this mode on trusted local networks.
+Robots are registered over MQTT in every environment; there is no API for it.
+When an ISAR instance publishes its robot-info message and its ISAR ID is unknown,
+the backend registers the robot (or restores it if it was deprecated). The
+installation in the message must already exist. Later robot-info messages update
+the registered robot's host/port, installation and capabilities.
 
-In all other environments, register robots through the administrator-only
-`POST /robots` API and update endpoints through `PUT /robots/{id}`. This includes
-`Development`, used by the Compose backend. Verify existing endpoints before rollout.
+The backend sends its authenticated ISAR requests to the host/port from these
+messages, so publish access to the ISAR robot-info topic must be restricted with
+broker ACLs. They are the only control over who can register or redirect a robot.
 
 Robot commands and scheduling require installation write access in addition to
 the global operator role.
