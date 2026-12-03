@@ -27,6 +27,13 @@ export const AnalysisValueDisplay = ({
                 </Typography>
             )
         }
+        if (type === AnalysisType.AcousticMeasurement) {
+            return (
+                <Typography as="p">
+                    {TranslateText(value.toLowerCase() === 'true' ? 'Leak detected' : 'No leak detected')}
+                </Typography>
+            )
+        }
         return <Typography as="p">{`${value}${unit ?? ''}`}</Typography>
     }
 
@@ -53,6 +60,15 @@ export const AnalysisValueDisplay = ({
         case AnalysisType.ThermalReading:
             label = TranslateText('Temperature')
             break
+        case AnalysisType.AcousticMeasurement: {
+            label = TranslateText('Leak')
+            const normalized = value.trim().toLowerCase()
+            formattedValue =
+                normalized === 'true' || normalized === 'false'
+                    ? TranslateText(normalized === 'true' ? 'Leak detected' : 'No leak detected')
+                    : value
+            break
+        }
     }
 
     return (

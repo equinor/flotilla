@@ -427,5 +427,8 @@
     "Finding": "Funn",
     "No finding": "Ingen funn",
     "Index": "Indeks",
-    "Show data until selected date": "Vis data fram til valgte dato"
+    "Show data until selected date": "Vis data fram til valgte dato",
+    "Leak": "Lekkasje",
+    "Leak detected": "Lekkasje oppdaget",
+    "No leak detected": "Ingen lekkasje oppdaget"
 }
