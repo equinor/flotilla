@@ -1,4 +1,4 @@
-import { act, useEffect } from 'react'
+import { act, StrictMode, useEffect } from 'react'
 import { createRoot, Root } from 'react-dom/client'
 import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 
@@ -9,6 +9,9 @@ import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 class FakeHubConnection {
     handlers: Record<string, ((username: string, message: string) => void)[]> = {}
     state = 'Connected'
+    closed: (error?: Error) => void = () => {}
+    reconnecting: (error?: Error) => void = () => {}
+    reconnected: () => void = () => {}
 
     on(event: string, handler: (username: string, message: string) => void) {
         this.handlers[event] = [...(this.handlers[event] ?? []), handler]
@@ -32,12 +35,19 @@ class FakeHubConnection {
     stop() {
         return Promise.resolve()
     }
-    onclose() {}
-    onreconnected() {}
-    onreconnecting() {}
+    onclose(callback: (error?: Error) => void) {
+        this.closed = callback
+    }
+    onreconnected(callback: () => void) {
+        this.reconnected = callback
+    }
+    onreconnecting(callback: (error?: Error) => void) {
+        this.reconnecting = callback
+    }
 }
 
 const connection = new FakeHubConnection()
+const pendingConnections: FakeHubConnection[] = []
 const { withUrl, msalState } = vi.hoisted(() => ({
     withUrl: vi.fn(),
     msalState: { accounts: [{ username: 'test' }], inProgress: 'none' },
@@ -57,7 +67,7 @@ vi.mock('@microsoft/signalr', async (importOriginal) => ({
             return this
         }
         build() {
-            return connection
+            return pendingConnections.shift() ?? connection
         }
     },
     HttpTransportType: { WebSockets: 1, ServerSentEvents: 2, LongPolling: 4 },
@@ -76,6 +86,7 @@ vi.mock('config', () => ({
 import { SignalRProvider, useSignalRContext } from 'contexts/SignalRContext'
 import { unsubscribeAll } from 'utils/signalR'
 import { AuthContext } from 'contexts/AuthContext'
+import { AbortError } from '@microsoft/signalr'
 
 const EVENT = 'Mission run updated'
 
@@ -86,6 +97,7 @@ beforeEach(() => {
     withUrl.mockClear()
     msalState.accounts = [{ username: 'test' }]
     connection.handlers = {}
+    pendingConnections.length = 0
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
@@ -94,6 +106,8 @@ beforeEach(() => {
 afterEach(() => {
     act(() => root.unmount())
     container.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
 })
 
 const mount = async (element: React.ReactNode) => {
@@ -150,6 +164,94 @@ test('employee connections retain the standard hub and transport choices', async
     expect(url).toBe('http://localhost:8000/hub')
     expect(options.transport).toBe(7)
     expect(options.httpClient).toBeUndefined()
+})
+
+test('a stopped startup cannot disable a healthy replacement connection', async () => {
+    const stopped = new FakeHubConnection()
+    const current = new FakeHubConnection()
+    let rejectStart!: (error: Error) => void
+    vi.spyOn(stopped, 'start').mockImplementation(
+        () =>
+            new Promise((_resolve, reject) => {
+                rejectStart = reject
+            })
+    )
+    pendingConnections.push(stopped, current)
+    const report = vi.fn()
+    await mount(
+        <StrictMode>
+            <AuthContext.Provider
+                value={{
+                    isAuthenticated: true,
+                    isDevice: true,
+                    getBackendAccessToken: async () => 'device-credential',
+                    getSaraAccessToken: async () => '',
+                    onDeviceResponse: report,
+                }}
+            >
+                <SignalRProvider>
+                    <Subscriber />
+                </SignalRProvider>
+            </AuthContext.Provider>
+        </StrictMode>
+    )
+    expect(current.handlerCount(EVENT)).toBe(1)
+    const stoppedClient = withUrl.mock.calls[0][1].httpClient
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })))
+    await act(async () => {
+        rejectStart(new Error('The connection was stopped during negotiation.'))
+        stopped.closed(new Error('Stopped during handshake'))
+        stopped.reconnecting(new Error('Stopped poll'))
+        await stoppedClient.send({ method: 'DELETE', url: 'http://localhost:8000/hub/device?id=old-connection' })
+    })
+    expect(report).not.toHaveBeenCalled()
+    expect(current.handlerCount(EVENT)).toBe(1)
+    act(() => current.reconnecting(new Error('Real outage')))
+    expect(report).toHaveBeenCalledWith(0)
+    expect(current.handlerCount(EVENT)).toBe(0)
+})
+
+test('recognizes cancellation by type even when the constructor is minified', async () => {
+    class MinifiedAbort extends AbortError {}
+    const current = new FakeHubConnection()
+    vi.spyOn(current, 'start').mockRejectedValue(new MinifiedAbort('Stopped during negotiation'))
+    pendingConnections.push(current)
+    const report = vi.fn()
+    await mount(
+        <AuthContext.Provider
+            value={{
+                isAuthenticated: true,
+                isDevice: true,
+                getBackendAccessToken: async () => 'device-credential',
+                getSaraAccessToken: async () => '',
+                onDeviceResponse: report,
+            }}
+        >
+            <SignalRProvider>
+                <Subscriber />
+            </SignalRProvider>
+        </AuthContext.Provider>
+    )
+    expect(report).not.toHaveBeenCalled()
+})
+
+test('unmount stops the latest visibility-recovery connection rather than the original', async () => {
+    const original = new FakeHubConnection()
+    const replacement = new FakeHubConnection()
+    const stopOriginal = vi.spyOn(original, 'stop')
+    const stopReplacement = vi.spyOn(replacement, 'stop')
+    pendingConnections.push(original, replacement)
+    await mount(
+        <SignalRProvider>
+            <Subscriber />
+        </SignalRProvider>
+    )
+    original.state = 'Disconnected'
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+    expect(stopOriginal).toHaveBeenCalledOnce()
+    await mount(<></>)
+    expect(stopReplacement).toHaveBeenCalledOnce()
 })
 
 describe('registerEvent', () => {

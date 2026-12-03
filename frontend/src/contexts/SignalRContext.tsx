@@ -72,11 +72,14 @@ export const SignalRProvider: FC<Props> = ({ children }) => {
     const createConnection = useCallback(() => {
         console.log('Attempting to create signalR connection...')
         const hubUrl = isDevice ? `${URL}/device` : URL
+        const reportDeviceResponse = (status: number) => {
+            if (connectionRef.current === newConnection) onDeviceResponse?.(status)
+        }
         const newConnection = new signalR.HubConnectionBuilder()
             .withUrl(hubUrl, {
                 ...(isDevice
                     ? {
-                          httpClient: new DeviceHubHttpClient(hubUrl, getBackendAccessToken, onDeviceResponse),
+                          httpClient: new DeviceHubHttpClient(hubUrl, getBackendAccessToken, reportDeviceResponse),
                           withCredentials: false,
                       }
                     : {}),
@@ -100,17 +103,20 @@ export const SignalRProvider: FC<Props> = ({ children }) => {
             .build()
 
         newConnection.onclose((error) => {
+            if (connectionRef.current !== newConnection) return
             console.log('SignalR connection closed:', error)
             setConnectionReady(false)
             if (isDevice && error) onDeviceResponse?.(0)
         })
 
         newConnection.onreconnected(() => {
+            if (connectionRef.current !== newConnection) return
             console.log('SignalR reconnected')
             setConnectionReady(true)
         })
 
         newConnection.onreconnecting(() => {
+            if (connectionRef.current !== newConnection) return
             console.log('SignalR reconnecting...')
             setConnectionReady(false)
             if (isDevice) onDeviceResponse?.(0)
@@ -120,21 +126,21 @@ export const SignalRProvider: FC<Props> = ({ children }) => {
     }, [getBackendAccessToken, isDevice, onDeviceResponse])
 
     const resetConnection = useCallback(() => {
-        if (connectionRef.current) {
-            connectionRef.current.stop()
-        }
-
+        const previousConnection = connectionRef.current
         const newConnection = createConnection()
         connectionRef.current = newConnection
+        previousConnection?.stop()
 
         newConnection
             .start()
             .then(() => {
+                if (connectionRef.current !== newConnection) return
                 console.log('SignalR connection made: ', newConnection)
                 setConnectionReady(true)
             })
             .catch((error) => {
-                if (error instanceof Error && error.constructor?.name === 'AbortError') {
+                if (connectionRef.current !== newConnection) return
+                if (error instanceof signalR.AbortError) {
                     // Aborting a connection is expected when the user navigates away or the react dev remounts.
                     setConnectionReady(false)
                 } else {
@@ -148,10 +154,12 @@ export const SignalRProvider: FC<Props> = ({ children }) => {
 
     useEffect(() => {
         if (!isDevice && (!accounts[0] || inProgress !== 'none')) return
-        const newConnection = resetConnection()
+        resetConnection()
 
         return () => {
-            newConnection.stop()
+            const activeConnection = connectionRef.current
+            connectionRef.current = undefined
+            activeConnection?.stop()
         }
     }, [accounts, inProgress, isDevice, resetConnection])
 
