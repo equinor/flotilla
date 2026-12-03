@@ -66,6 +66,7 @@ const analysisTypeLabels: Record<AnalysisType, string> = {
     [AnalysisType.Fencilla]: 'Perimeter breach detection',
     [AnalysisType.ThermalReading]: 'Thermal reading',
     [AnalysisType.CO2]: 'CO2Measurement',
+    [AnalysisType.AcousticMeasurement]: 'Acoustic leak detection',
 }
 
 const HideColumnsOnSmallScreen = styled.div`

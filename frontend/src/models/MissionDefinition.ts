@@ -10,6 +10,7 @@ export enum AnalysisType {
     CLOE = 'CLOE',
     ThermalReading = 'ThermalReading',
     CO2 = 'CO2',
+    AcousticMeasurement = 'AcousticMeasurement',
 }
 
 interface ZoomDescription {

@@ -25,6 +25,21 @@ interface AnalysisRun {
     feedback?: Feedback | null
 }
 
+interface InspectionResult {
+    id: string
+    inspectionRecordId: string
+    workflowId?: string | null
+    source: 'Isar' | 'Argo'
+    analysisType: string
+    createdAt: string
+    detection?: boolean | null
+    value?: number | null
+    unit?: string | null
+    decimalPlaces?: number | null
+    confidence?: number | null
+    warning?: string | null
+}
+
 interface Analysis {
     id: string
     name: string
@@ -54,6 +69,7 @@ export interface InspectionRecord {
     targetPosition: Position
     robotPose: Pose
     analyses?: Analysis[]
+    results?: InspectionResult[]
     inspectionDescription: string
     robotName: string
     timestamp: number
@@ -147,6 +163,28 @@ const videoFileEndings = ['mp4', 'mpg', 'mpeg', 'm4v']
 
 const inspectionOnlyAnalysisTypes = ['Anonymize', 'AnonymizeVideo', 'AnonymizeAcoustic', 'Passthrough']
 
+// Inspection values are read through the measurement endpoint, not shown as analysis results.
+const latestInspectionResult = (record: InspectionRecord): InspectionResult | undefined =>
+    record.results
+        ?.filter((result) => result.analysisType !== 'InspectionValue')
+        .toSorted((left, right) => right.createdAt.localeCompare(left.createdAt))[0]
+
+const inspectionResultToFields = (result: InspectionResult) => ({
+    analysisType: result.analysisType,
+    value:
+        result.detection != null
+            ? String(result.detection)
+            : result.value != null
+              ? result.value.toFixed(result.decimalPlaces ?? 2)
+              : undefined,
+    unit: result.detection != null ? undefined : (result.unit ?? undefined),
+    confidence: result.confidence != null ? result.confidence * 100 : undefined,
+    warning: result.warning ?? (result.detection === true ? detectionWarning(result.analysisType) : undefined),
+})
+
+const detectionWarning = (analysisType: string): string =>
+    analysisType === AnalysisType.AcousticMeasurement ? 'Leak detected' : 'Finding'
+
 const sasURLToFileType = (sasURL: string): FileType => {
     const pathname = new URL(sasURL).pathname
     const filename = pathname.split('/').pop()
@@ -167,7 +205,8 @@ export const inspectionRecordToInspectionData = (record: InspectionRecord): Insp
     const sas = analysis?.anonymizedSAS ?? analysis?.visualizedSAS
     const fileType = sas ? sasURLToFileType(sas) : FileType.VALUE
     const isInspectionOnly = inspectionOnlyAnalysisTypes.includes(analysis?.analysisType ?? '')
-    const result = isInspectionOnly ? undefined : analysis?.result
+    const persisted = latestInspectionResult(record)
+    const result = persisted ? inspectionResultToFields(persisted) : isInspectionOnly ? undefined : analysis?.result
 
     // Feedback is given per analysis run, so mirror the choice of analysis above
     // and use the latest run.
@@ -183,7 +222,7 @@ export const inspectionRecordToInspectionData = (record: InspectionRecord): Insp
         feedback: latestRun?.feedback ?? undefined,
         visualizedSAS: isInspectionOnly ? undefined : analysis?.visualizedSAS,
         anonymizedSAS: isInspectionOnly ? sas : analysis?.anonymizedSAS,
-        analysisType: analysis?.analysisType,
+        analysisType: persisted?.analysisType ?? analysis?.analysisType,
         tag: record.tag,
         createdAt: record.createdAt,
         targetPosition: record.targetPosition,
