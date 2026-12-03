@@ -71,8 +71,7 @@ Authentication uses Microsoft Entra ID, so `az login` is required; there is no
 offline auth option yet. To drive a mission, run an [ISAR](https://github.com/equinor/isar)
 robot on the host pointed at this stack's broker (`localhost:1883`) and backend
 (`localhost:8000`).
-Tilt's `Local` backend accepts MQTT robot registration and endpoint updates automatically.
-Other environments require [administrator registration](backend/README.md#robot-registration-and-installation-permissions).
+The backend [registers robots and updates their endpoints over MQTT](backend/README.md#robot-registration-and-installation-permissions).
 
 The example database includes one offline `Placebot` at KAA / K-Lab with ISAR ID
 `00000000-0000-0000-0000-000000000000`. A standalone ISAR instance using that ID

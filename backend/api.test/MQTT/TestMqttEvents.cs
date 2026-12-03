@@ -182,7 +182,7 @@ namespace Api.Test.MQTT
                 CurrentInstallation = installation.InstallationCode,
                 DocumentationQueries = [],
                 SerialNumber = robot.SerialNumber,
-                Host = "unapproved.example",
+                Host = "new.example",
                 Port = 8080,
                 Capabilities = [],
             };
@@ -197,11 +197,11 @@ namespace Api.Test.MQTT
                 await TestSetupHelpers.WaitFor(async () =>
                 {
                     latestRobot = await RobotService.ReadByIsarId(robot.IsarId);
-                    return latestRobot?.RobotCapabilities?.Count == 0;
+                    return latestRobot?.Host == message.Host;
                 })
             );
-            Assert.Equal(robot.Host, latestRobot!.Host);
-            Assert.Equal(robot.Port, latestRobot.Port);
+            Assert.Equal(message.Port, latestRobot!.Port);
+            Assert.Empty(latestRobot.RobotCapabilities!);
         }
 
         [Fact]
