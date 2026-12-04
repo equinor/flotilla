@@ -183,7 +183,7 @@ export const NavBar = () => {
             <NavContent>
                 <NavLinks>
                     {navItems.map(({ to, label }) => (
-                        <NavItem key={to} to={to} end>
+                        <NavItem key={to} to={to} end data-testid={`nav-${to.split('/').pop()}`}>
                             {label}
                         </NavItem>
                     ))}

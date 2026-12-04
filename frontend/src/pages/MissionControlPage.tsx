@@ -132,7 +132,7 @@ const MissionControlCard = ({ robot }: { robot: RobotWithoutTelemetry }) => {
     }
 
     return (
-        <MissionControlCardStyle id={FrontPageSectionId.RobotCard + robot.id}>
+        <MissionControlCardStyle id={FrontPageSectionId.RobotCard + robot.id} data-testid={`robot-card-${robot.id}`}>
             <OngoingMissionControlCardStyle>
                 <RobotCard robot={robot} />
                 {missionCard}

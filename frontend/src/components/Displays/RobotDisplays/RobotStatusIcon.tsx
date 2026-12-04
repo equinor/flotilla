@@ -27,6 +27,8 @@ const LongTypography = styled(Typography)<{ $fontSize?: 24 | 16 | 18 | 32 | 40 |
 
 export const RobotStatusChip = ({ status, itemSize }: StatusProps) => {
     const { TranslateText } = useLanguageContext()
+    // Some statuses are displayed as another one below.
+    let displayedStatus = status ?? RobotStatus.Offline
 
     let iconColor = tokens.colors.text.static_icons__default.hex
     let statusIcon: Icons
@@ -75,19 +77,19 @@ export const RobotStatusChip = ({ status, itemSize }: StatusProps) => {
         case RobotStatus.Recharging: {
             iconColor = '#FFC300'
             statusIcon = Icons.BatteryCharging
-            status = RobotStatus.Recharging
+            displayedStatus = RobotStatus.Recharging
             break
         }
         case RobotStatus.Lockdown: {
             iconColor = tokens.colors.interactive.danger__resting.hex
             statusIcon = Icons.Warning
-            status = RobotStatus.Home
+            displayedStatus = RobotStatus.Home
             break
         }
         case RobotStatus.GoingToLockdown: {
             iconColor = tokens.colors.interactive.danger__resting.hex
             statusIcon = Icons.Warning
-            status = RobotStatus.Busy
+            displayedStatus = RobotStatus.Busy
             break
         }
         case RobotStatus.Maintenance: {
@@ -98,16 +100,16 @@ export const RobotStatusChip = ({ status, itemSize }: StatusProps) => {
         default: {
             iconColor = tokens.colors.text.static_icons__default.hex
             statusIcon = Icons.CloudOff
-            status = RobotStatus.Offline
+            displayedStatus = RobotStatus.Offline
             break
         }
     }
 
     return (
-        <StyledStatus>
+        <StyledStatus data-testid="robot-status" data-status={status}>
             <Icon name={statusIcon} size={itemSize} style={{ color: iconColor }} />
             <LongTypography $fontSize={itemSize} variant="body_short">
-                {TranslateText(status)}
+                {TranslateText(displayedStatus)}
             </LongTypography>
         </StyledStatus>
     )

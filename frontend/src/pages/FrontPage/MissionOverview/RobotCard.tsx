@@ -178,7 +178,7 @@ export const RobotCard = ({ robot }: RobotCardProps) => {
                     </HorizontalContent>
                 </StyledMainBody>
                 <HiddenOnSmallScreen>
-                    <StyledGhostButton variant="ghost" onClick={goToRobot}>
+                    <StyledGhostButton variant="ghost" data-testid="open-robot" onClick={goToRobot}>
                         {TranslateText('Open robot information')}
                         <Icon name={Icons.RightCheveron} size={16} />
                     </StyledGhostButton>
