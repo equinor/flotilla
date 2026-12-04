@@ -1,12 +1,24 @@
 import '@equinor/eds-tokens/css/variables.css'
 import App from './App'
 import { StrictMode } from 'react'
-import { PublicClientApplication, EventType, AccountInfo } from '@azure/msal-browser'
+import { PublicClientApplication, EventType, AccountInfo, Configuration } from '@azure/msal-browser'
 import { MsalProvider } from '@azure/msal-react'
-import { msalConfig } from 'api/AuthConfig'
+import { createMsalConfig } from 'api/AuthConfig'
 import ReactDOM from 'react-dom/client'
 
 // ========================================
+
+const rootElement = document.getElementById('root')
+if (!rootElement) throw new Error('Failed to find the root element')
+
+let msalConfig: Configuration
+try {
+    msalConfig = createMsalConfig()
+} catch (error) {
+    // A misconfigured sign-in is shown on the page rather than leaving it blank.
+    rootElement.textContent = error instanceof Error ? error.message : String(error)
+    throw error
+}
 
 const msalInstance = new PublicClientApplication(msalConfig)
 
@@ -35,9 +47,6 @@ msalInstance.addEventCallback((event) => {
         if (account) msalInstance.setActiveAccount(account)
     }
 })
-
-const rootElement = document.getElementById('root')
-if (!rootElement) throw new Error('Failed to find the root element')
 
 ReactDOM.createRoot(rootElement).render(
     <StrictMode>

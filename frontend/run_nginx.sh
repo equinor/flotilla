@@ -15,6 +15,8 @@ envsubst '
   ${VITE_FRONTEND_BASE_ROUTE}
   ${VITE_AD_CLIENT_ID}
   ${VITE_AD_TENANT_ID}
+  ${VITE_AUTH_AUTHORITY}
+  ${VITE_ENVIRONMENT}
   ' </app/index.html >/app/tmp.html
 mv /app/tmp.html /app/index.html
 # Start Nginx
