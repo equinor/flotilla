@@ -78,7 +78,7 @@ dotnet ef migrations remove
 
 The backend validates access tokens against Microsoft Entra ID by default. `Authentication:Provider` selects the issuer: `EntraId` (default), or `Oidc` for any conformant OpenID Connect issuer given by `AzureAd:Authority`.
 
-This is not a way to turn authentication off — issuer, audience, signature, lifetime and roles are validated under either value. An `http://` authority is accepted only in the `Local` and `IntegrationTest` environments and fails at startup anywhere else. Note that the frontend still signs in against Entra ID; only the backend is covered here.
+This is not a way to turn authentication off — issuer, audience, signature, lifetime and roles are validated under either value. An `http://` authority is accepted only in the `Local` and `IntegrationTest` environments and fails at startup anywhere else. The frontend selects its issuer separately, with `VITE_AUTH_AUTHORITY`; see the [frontend README](../frontend/README.md#signing-in-at-another-openid-connect-issuer).
 
 ### Robot registration and installation permissions
 
