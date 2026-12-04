@@ -272,9 +272,16 @@ const MaintenanceButton = ({ robotId, robotStatus }: MaintenanceButtonProps) => 
     return (
         <>
             {robotStatus == RobotStatus.Maintenance ? (
-                <Button onClick={onReleaseMaintenanceMode}>{TranslateText(`Release maintenance mode`)}</Button>
+                <Button data-testid="release-maintenance-mode" onClick={onReleaseMaintenanceMode}>
+                    {TranslateText(`Release maintenance mode`)}
+                </Button>
             ) : (
-                <Button color="danger" disabled={isStoppingDueToMaintenance} onClick={onSetMaintenenceMode}>
+                <Button
+                    color="danger"
+                    data-testid="set-maintenance-mode"
+                    disabled={isStoppingDueToMaintenance}
+                    onClick={onSetMaintenenceMode}
+                >
                     {TranslateText('Set maintenance mode')}
                 </Button>
             )}

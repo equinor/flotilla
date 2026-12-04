@@ -89,6 +89,7 @@ export const SkipMissionDialog = ({
                     <Button
                         variant="contained"
                         color="danger"
+                        data-testid="confirm-skip-mission"
                         onClick={() => updateRobotMissionState(MissionStatusRequest.Stop, robotId)}
                     >
                         {TranslateText('Skip mission')}
@@ -139,7 +140,13 @@ export const StopRobotDialog = () => {
     return (
         <>
             <ContainButton>
-                <StyledDockButton color="danger" variant="contained" onClick={openDialog}>
+                <StyledDockButton
+                    color="danger"
+                    variant="contained"
+                    data-testid="dock-robots"
+                    data-dock-activated={dockActivated}
+                    onClick={openDialog}
+                >
                     {!dockActivated ? (
                         <>{TranslateText('Send robots to dock')}</>
                     ) : (
@@ -183,11 +190,21 @@ export const StopRobotDialog = () => {
                             {TranslateText('Cancel')}
                         </Button>
                         {!dockActivated ? (
-                            <Button variant="contained" color="danger" onClick={stopAll}>
+                            <Button
+                                variant="contained"
+                                color="danger"
+                                data-testid="confirm-send-robots-to-dock"
+                                onClick={stopAll}
+                            >
                                 {TranslateText('Send robots to dock')}
                             </Button>
                         ) : (
-                            <Button variant="contained" color="danger" onClick={resetRobots}>
+                            <Button
+                                variant="contained"
+                                color="danger"
+                                data-testid="confirm-dismiss-robots-from-dock"
+                                onClick={resetRobots}
+                            >
                                 {TranslateText('Continue missions')}
                             </Button>
                         )}

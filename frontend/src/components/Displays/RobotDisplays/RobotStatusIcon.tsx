@@ -27,6 +27,8 @@ const LongTypography = styled(Typography)<{ $fontSize?: 24 | 16 | 18 | 32 | 40 |
 
 export const RobotStatusChip = ({ status, itemSize }: StatusProps) => {
     const { TranslateText } = useLanguageContext()
+    // Some statuses are displayed as another one below.
+    const actualStatus = status
 
     let iconColor = tokens.colors.text.static_icons__default.hex
     let statusIcon: Icons
@@ -104,7 +106,7 @@ export const RobotStatusChip = ({ status, itemSize }: StatusProps) => {
     }
 
     return (
-        <StyledStatus>
+        <StyledStatus data-testid="robot-status" data-status={actualStatus}>
             <Icon name={statusIcon} size={itemSize} style={{ color: iconColor }} />
             <LongTypography $fontSize={itemSize} variant="body_short">
                 {TranslateText(status)}

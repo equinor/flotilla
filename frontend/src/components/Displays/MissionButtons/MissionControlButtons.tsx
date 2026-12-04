@@ -89,7 +89,7 @@ const OngoingMissionButton = ({ missionName, robotId, canBePaused, canBeSkipped 
     }
 
     const skipMissionButton = (
-        <ButtonText onClick={toggleSkipMissionDialog}>
+        <ButtonText data-testid="skip-mission" onClick={toggleSkipMissionDialog}>
             <ButtonIcon variant="contained_icon">
                 <Icon name={Icons.Next} size={24} />
             </ButtonIcon>
@@ -104,7 +104,10 @@ const OngoingMissionButton = ({ missionName, robotId, canBePaused, canBeSkipped 
     )
 
     const pauseMissionButton = (
-        <ButtonText onClick={() => updateRobotMissionState(MissionStatusRequest.Pause, robotId)}>
+        <ButtonText
+            data-testid="pause-mission"
+            onClick={() => updateRobotMissionState(MissionStatusRequest.Pause, robotId)}
+        >
             <ButtonIcon variant="contained_icon">
                 <Icon name={Icons.PauseStandard} size={24} />
             </ButtonIcon>
@@ -129,7 +132,7 @@ const PausedMissionButton = ({ missionName, robotId, canBeSkipped }: MissionProp
     }
 
     const skipMissionButton = (
-        <ButtonText onClick={toggleSkipMissionDialog}>
+        <ButtonText data-testid="skip-mission" onClick={toggleSkipMissionDialog}>
             <ButtonIcon variant="contained_icon">
                 <Icon name={Icons.Next} size={24} />
             </ButtonIcon>
@@ -145,7 +148,10 @@ const PausedMissionButton = ({ missionName, robotId, canBeSkipped }: MissionProp
 
     return (
         <ButtonStyle>
-            <ButtonText onClick={() => updateRobotMissionState(MissionStatusRequest.Resume, robotId)}>
+            <ButtonText
+                data-testid="resume-mission"
+                onClick={() => updateRobotMissionState(MissionStatusRequest.Resume, robotId)}
+            >
                 <ButtonIcon variant="contained_icon">
                     <Icon name={Icons.PlayStandard} size={24} />
                 </ButtonIcon>
