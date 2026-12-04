@@ -142,7 +142,7 @@ export const ScheduleMissionDialog = (props: IProps) => {
                                 </Typography>
                             </StyledDangerContent>
                         )}
-                        <StyledAutoComplete>
+                        <StyledAutoComplete data-testid="schedule-mission-robot">
                             <Autocomplete
                                 initialSelectedOptions={selectedRobot ? [selectedRobot] : []}
                                 dropdownHeight={200}
@@ -164,6 +164,7 @@ export const ScheduleMissionDialog = (props: IProps) => {
                                     {TranslateText('Cancel')}
                                 </StyledButton>
                                 <StyledButton
+                                    data-testid="confirm-schedule-mission"
                                     onClick={onScheduleButtonPress(props.selectedMissions)}
                                     disabled={!selectedRobot}
                                 >

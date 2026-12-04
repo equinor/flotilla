@@ -19,6 +19,31 @@ cp .env.example .env
 
 Only variables prefixed with `VITE_` are included in the application. They are parsed and defined in [config.ts](./src/config.ts).
 
+### Signing in at another OpenID Connect issuer
+
+The frontend signs in at Microsoft Entra ID by default. For local development and the
+[integration tests](https://github.com/equinor/armada), set `VITE_AUTH_AUTHORITY` to sign in at
+another OpenID Connect issuer instead, such as a Keycloak realm:
+
+```
+VITE_ENVIRONMENT=Local
+VITE_AUTH_AUTHORITY=https://login.example.com/realms/robotics
+VITE_AD_CLIENT_ID=flotilla-frontend-test
+VITE_BACKEND_API_SCOPE=flotilla-api
+VITE_SARA_API_SCOPE=sara-api
+```
+
+`VITE_ENVIRONMENT` must be `Local` or `IntegrationTest`, the names of the backend's
+`ASPNETCORE_ENVIRONMENT` values. Given an authority in any other environment, or with no
+environment set, the frontend refuses to start. This guards a deployment against being pointed
+at another issuer by mistake. It is not what keeps tokens from another issuer out: that is the
+backend, which validates every token against the issuer it is configured with.
+
+MSAL then speaks plain OpenID Connect to that issuer, and `VITE_AD_TENANT_ID` is unused. The
+authority must be served over HTTPS, which MSAL requires of every authority; `make keycloak` on
+its own serves plain HTTP and is not enough. The backend must validate tokens from the same
+issuer, see [Authentication](../backend/README.md#authentication).
+
 ## Install
 
 From the `frontend` folder:

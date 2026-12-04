@@ -17,6 +17,14 @@ const getEnvVariable = (name: string): string => {
     } else return value as string
 }
 
+// An optional variable is unset when it is missing, empty, or still holds the
+// placeholder that run_nginx.sh substitutes.
+const getOptionalEnvVariable = (name: string): string | undefined => {
+    const value = import.meta.env[name] ?? globalVars[name]
+    if (typeof value !== 'string' || value === '' || value === '${' + name + '}') return undefined
+    return value
+}
+
 export const config = {
     BACKEND_URL: getEnvVariable('VITE_BACKEND_URL'),
     SARA_URL: getEnvVariable('VITE_SARA_URL'),
@@ -27,4 +35,6 @@ export const config = {
     FRONTEND_BASE_ROUTE: getEnvVariable('VITE_FRONTEND_BASE_ROUTE'),
     AD_CLIENT_ID: getEnvVariable('VITE_AD_CLIENT_ID'),
     AD_TENANT_ID: getEnvVariable('VITE_AD_TENANT_ID'),
+    AUTH_AUTHORITY: getOptionalEnvVariable('VITE_AUTH_AUTHORITY'),
+    ENVIRONMENT: getOptionalEnvVariable('VITE_ENVIRONMENT'),
 }
