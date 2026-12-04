@@ -155,6 +155,7 @@ const MissionRow = ({ mission, setMissions }: IMissionRowProps) => {
                     <Button
                         style={{ width: isScheduleButtonDisabled ? '110px' : '' }}
                         variant="ghost_icon"
+                        data-testid={`schedule-mission-${mission.id}`}
                         disabled={isScheduleButtonDisabled}
                         onClick={() => {
                             setMissions([mission])

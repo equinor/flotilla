@@ -59,7 +59,7 @@ const MissionStatusIcon = ({ status }: StatusProps) => {
 export const MissionStatusDisplay = ({ status }: StatusProps) => {
     const { TranslateText } = useLanguageContext()
     return (
-        <StyledStatusIcon>
+        <StyledStatusIcon data-testid="mission-status" data-status={status}>
             <MissionStatusIcon status={status} />
             <Typography>{TranslateText(status)}</Typography>
         </StyledStatusIcon>
