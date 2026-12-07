@@ -50,7 +50,7 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
     <PackageReference Include="MQTTnet" Version="4.3.7.1207" />
     <PackageReference Include="MQTTnet.Extensions.ManagedClient" Version="4.3.7.1207" />
-    <PackageReference Include="System.Linq.Dynamic.Core" Version="1.7.4" />
+    <PackageReference Include="System.Linq.Dynamic.Core" Version="1.8.0" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="api" />
