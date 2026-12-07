@@ -24,7 +24,7 @@
         "prettier": "^3.10.1",
         "react": "^19.3.1",
         "react-big-calendar": "^1.20.0",
-        "react-chartjs-2": "^5.3.1",
+        "react-chartjs-2": "^6.0.0",
         "react-dom": "^19.3.1",
         "react-leaflet": "^5.0.0",
         "react-player": "^3.4.0",
@@ -52,7 +52,7 @@
         "globals": "^17.14.0",
         "jsdom": "^31.0.1",
         "ts-unused-exports": "^11.0.1",
-        "typescript": "^5.9.3",
+        "typescript": "^7.0.2",
         "typescript-eslint": "^8.74.0",
         "vitest": "^5.1.1"
     },
