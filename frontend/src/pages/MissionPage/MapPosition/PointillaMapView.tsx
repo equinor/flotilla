@@ -2,11 +2,11 @@ import { MapContainer, Polygon } from 'react-leaflet'
 import AuthTileLayer from './PointillaMap'
 import 'leaflet/dist/leaflet.css'
 import L, { LatLngBoundsExpression } from 'leaflet'
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { PointillaMapInfo } from 'models/PointillaMapInfo'
 import styled, { createGlobalStyle } from 'styled-components'
 import { MapCompass } from 'utils/MapCompass'
-import { getInspectionMarkers, getRobotMarker, getTaskDefinitionMarkers, getTaskMarkers } from './PointillaMapMarkers'
+import { addTaskMarkers, getInspectionMarkers, getRobotMarker, getTaskDefinitionMarkers } from './PointillaMapMarkers'
 import { useAllRobotPosesTelemetry, useRobotTelemetry } from 'hooks/useRobotTelemetry'
 import { InspectionArea, PolygonPoint } from 'models/InspectionArea'
 import 'utils/leaflet-overrides.css'
@@ -142,6 +142,7 @@ export function PlantMap({
     const [mapInfo, setMapInfo] = useState<PointillaMapInfo | undefined>(undefined)
     const [map, setMap] = useState<L.Map | null>(null)
     const backendApi = useBackendApi()
+    const expandedTaskGroups = useRef(new Set<string>())
 
     const loadMap = async () => {
         if (!map) return
@@ -161,25 +162,14 @@ export function PlantMap({
     }, [plantCode, floorId, map])
 
     useEffect(() => {
-        if (!tasks?.length || !map) return
-        const taskMarkers = getTaskMarkers(map, tasks)
-
-        const group = L.featureGroup(taskMarkers)
-        map.fitBounds(group.getBounds())
-
-        return () => {
-            taskMarkers.forEach((marker) => marker.remove())
-        }
-    }, [mapInfo])
+        if (!tasks?.length || !map || !mapInfo) return
+        map.fitBounds(L.latLngBounds(tasks.map((task) => [task.targetPosition.y, task.targetPosition.x])))
+    }, [mapInfo, map])
 
     useEffect(() => {
-        if (!tasks?.length || !map) return
-        const taskMarkers = getTaskMarkers(map, tasks)
-
-        return () => {
-            taskMarkers.forEach((marker) => marker.remove())
-        }
-    }, [tasks])
+        if (!tasks?.length || !map || !mapInfo) return
+        return addTaskMarkers(map, tasks, expandedTaskGroups.current)
+    }, [map, mapInfo, tasks])
 
     useInvalidateMapSize(map)
 

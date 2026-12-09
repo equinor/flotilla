@@ -21,3 +21,49 @@
     display: none !important;
     content: none !important;
 }
+
+.task-marker-group {
+    display: grid;
+    grid-auto-rows: 32px;
+    align-items: center;
+    justify-items: center;
+    overflow: auto;
+}
+
+.task-marker-group-multiple {
+    background: repeating-linear-gradient(
+        to bottom,
+        transparent 0 4px,
+        var(--task-marker-foreground) 4px 28px,
+        transparent 28px 32px
+    );
+    border-radius: 16px;
+}
+
+.task-marker-number {
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--task-marker-foreground);
+    border-radius: 50%;
+    background: var(--task-marker-background);
+    color: var(--task-marker-foreground);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.task-marker-lead {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.task-marker-toggle {
+    cursor: pointer;
+}
