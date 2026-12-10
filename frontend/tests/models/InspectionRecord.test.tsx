@@ -31,14 +31,6 @@ const record: InspectionRecord = {
             analysisType: 'CLOE',
             createdAt: '2026-10-14T06:00:00Z',
             anonymizedSAS: 'https://example.test/inspection.jpg',
-            result: {
-                analysisId: 'analysis-1',
-                analysisType: 'CLOE',
-                value: null,
-                unit: null,
-                confidence: null,
-                warning: null,
-            },
         },
     ],
 }
@@ -105,7 +97,7 @@ test('a persisted acoustic no-detection is a neutral value without a warning', (
     expect(inspection.warning).toBeUndefined()
 })
 
-test('a persisted result takes precedence over the workflow result', () => {
+test('a persisted numeric result is formatted with confidence as percentage', () => {
     const inspection = inspectionRecordToInspectionData({
         ...record,
         results: [

@@ -3,15 +3,6 @@ import { Pose } from './Pose'
 import { Position } from './Position'
 import { Task } from './Task'
 
-interface AnalysisResult {
-    analysisId: string
-    analysisType: string
-    value?: string | null
-    unit?: string | null
-    confidence?: number | null
-    warning?: string | null
-}
-
 export interface Feedback {
     id: string
     analysisRunId: string
@@ -47,7 +38,6 @@ interface Analysis {
     createdAt: string
     anonymizedSAS?: string
     visualizedSAS?: string
-    result?: AnalysisResult
     runs?: AnalysisRun[]
 }
 
@@ -206,7 +196,7 @@ export const inspectionRecordToInspectionData = (record: InspectionRecord): Insp
     const fileType = sas ? sasURLToFileType(sas) : FileType.VALUE
     const isInspectionOnly = inspectionOnlyAnalysisTypes.includes(analysis?.analysisType ?? '')
     const persisted = latestInspectionResult(record)
-    const result = persisted ? inspectionResultToFields(persisted) : isInspectionOnly ? undefined : analysis?.result
+    const result = persisted ? inspectionResultToFields(persisted) : undefined
 
     // Feedback is given per analysis run, so mirror the choice of analysis above
     // and use the latest run.
