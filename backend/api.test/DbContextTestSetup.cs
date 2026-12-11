@@ -1,7 +1,10 @@
-﻿using System.Security.Claims;
+﻿using System.Linq;
+using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
+using Api.Test.Mocks;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -17,18 +20,17 @@ namespace Api.Test
     public class TestAuthHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
-        UrlEncoder encoder
+        UrlEncoder encoder,
+        IHttpContextAccessor httpContextAccessor
     ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
         public const string AuthenticationScheme = "Test";
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
-            var claims = new[]
-            {
-                new Claim(ClaimTypes.Name, "Test.User"),
-                new Claim(ClaimTypes.Role, "Role.Admin"),
-            };
+            var claims = ((MockHttpContextAccessor)httpContextAccessor)
+                .Roles.Select(role => new Claim(ClaimTypes.Role, role))
+                .Prepend(new Claim(ClaimTypes.Name, "Test.User"));
             var identity = new ClaimsIdentity(claims, AuthenticationScheme);
             var principal = new ClaimsPrincipal(identity);
             var ticket = new AuthenticationTicket(principal, AuthenticationScheme);

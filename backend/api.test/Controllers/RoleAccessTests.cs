@@ -55,7 +55,8 @@ namespace Api.Test.Controllers
             HttpContextAccessor.SetHttpContextRoles([$"Role.User.{installation.InstallationCode}"]);
 
             // Act
-            string getPlantUrl = $"/plants/{plant.Id}";
+            string getPlantUrl =
+                $"/installations/{installation.InstallationCode}/plants/{plant.Id}";
             var plantResponse = await Client.GetAsync(
                 getPlantUrl,
                 TestContext.Current.CancellationToken
@@ -72,7 +73,104 @@ namespace Api.Test.Controllers
 
             // Assert
             Assert.True(plantResponse.IsSuccessStatusCode);
-            Assert.Equal(System.Net.HttpStatusCode.NotFound, samePlantResponse.StatusCode);
+            Assert.Equal(System.Net.HttpStatusCode.Forbidden, samePlantResponse.StatusCode);
+        }
+
+        [Fact]
+        public async Task CheckThatReadOnlyUserCannotUpdateInspectionAreaPolygon()
+        {
+            var installation = await DatabaseUtilities.NewInstallation(installationCode: "INS");
+            var plant = await DatabaseUtilities.NewPlant(installation.InstallationCode);
+            var inspectionArea = await DatabaseUtilities.NewInspectionArea(
+                installation.InstallationCode,
+                plant.PlantCode
+            );
+            HttpContextAccessor.SetHttpContextRoles([
+                $"Role.ReadOnly.{installation.InstallationCode}",
+            ]);
+
+            var response = await Client.PatchAsync(
+                $"/installations/{installation.InstallationCode}/inspectionAreas/{inspectionArea.Id}/area-polygon",
+                new StringContent("{}", null, "application/json"),
+                TestContext.Current.CancellationToken
+            );
+
+            Assert.Equal(System.Net.HttpStatusCode.Forbidden, response.StatusCode);
+        }
+
+        [Fact]
+        public async Task CheckThatPlantFromAnotherInstallationIsNotFoundOnScopedRoute()
+        {
+            var installation = await DatabaseUtilities.NewInstallation(installationCode: "INS");
+            var otherInstallation = await DatabaseUtilities.NewInstallation(
+                installationCode: "OTH"
+            );
+            var plant = await DatabaseUtilities.NewPlant(installation.InstallationCode);
+
+            var response = await Client.GetAsync(
+                $"/installations/{otherInstallation.InstallationCode}/plants/{plant.Id}",
+                TestContext.Current.CancellationToken
+            );
+
+            Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        [Fact]
+        public async Task CheckThatUserWithAccessToBothInstallationsCannotReadPlantThroughOtherInstallationRoute()
+        {
+            var installation = await DatabaseUtilities.NewInstallation(installationCode: "INS");
+            var otherInstallation = await DatabaseUtilities.NewInstallation(
+                installationCode: "OTH"
+            );
+            var plant = await DatabaseUtilities.NewPlant(installation.InstallationCode);
+            HttpContextAccessor.SetHttpContextRoles(["Role.User.INS", "Role.User.OTH"]);
+
+            var response = await Client.GetAsync(
+                $"/installations/{otherInstallation.InstallationCode}/plants/{plant.Id}",
+                TestContext.Current.CancellationToken
+            );
+
+            Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        [Fact]
+        public async Task CheckThatPointillaMapForPlantInAnotherInstallationIsNotFound()
+        {
+            var installation = await DatabaseUtilities.NewInstallation(installationCode: "INS");
+            var otherInstallation = await DatabaseUtilities.NewInstallation(
+                installationCode: "OTH"
+            );
+            var plant = await DatabaseUtilities.NewPlant(installation.InstallationCode);
+
+            var response = await Client.GetAsync(
+                $"/installations/{otherInstallation.InstallationCode}/pointilla/map/{plant.PlantCode}/floor",
+                TestContext.Current.CancellationToken
+            );
+
+            Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        [Fact]
+        public async Task CheckThatCreatingPlantForAnotherInstallationThanRouteIsNotFound()
+        {
+            var installation = await DatabaseUtilities.NewInstallation(installationCode: "INS");
+            var otherInstallation = await DatabaseUtilities.NewInstallation(
+                installationCode: "OTH"
+            );
+            var query = new CreatePlantQuery
+            {
+                InstallationCode = otherInstallation.InstallationCode,
+                PlantCode = "plantCode",
+                Name = "plant",
+            };
+
+            var response = await Client.PostAsync(
+                $"/installations/{installation.InstallationCode}/plants",
+                new StringContent(JsonSerializer.Serialize(query), null, "application/json"),
+                TestContext.Current.CancellationToken
+            );
+
+            Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
         }
     }
 }

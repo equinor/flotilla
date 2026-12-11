@@ -111,6 +111,7 @@ const MissionDefinitionPageBody = ({ missionDefinition }: { missionDefinition: M
     const { TranslateText } = useLanguageContext()
     const { setBanner } = useAlertContext()
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     const [isEditingName, setIsEditingName] = useState<boolean>(false)
     const [isEditingComment, setIsEditingComment] = useState<boolean>(false)
@@ -122,10 +123,12 @@ const MissionDefinitionPageBody = ({ missionDefinition }: { missionDefinition: M
             schedulingTimesCETperWeek: [],
             name: missionDefinition.name,
         }
-        backendApi.updateMissionDefinition(missionDefinition.id, defaultMissionDefinitionForm).catch(() => {
-            const errorMessage = TranslateText('Failed to delete auto schedule frequency')
-            setBanner(errorMessage, 'error')
-        })
+        backendApi
+            .updateMissionDefinition(installation.installationCode, missionDefinition.id, defaultMissionDefinitionForm)
+            .catch(() => {
+                const errorMessage = TranslateText('Failed to delete auto schedule frequency')
+                setBanner(errorMessage, 'error')
+            })
     }
 
     return (

@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, FC } from 'react'
+import { InstallationContext } from 'contexts/InstallationContext'
 import { useAlertContext } from './AlertContext'
 import { useLanguageContext } from './LanguageContext'
 import { useAssetContext } from './AssetContext'
@@ -34,6 +35,7 @@ export const MissionControlProvider: FC<Props> = ({ children }) => {
     const { setBanner } = useAlertContext()
     const [missionControlState, setMissionControlState] = useState<IMissionControlState>(defaultManagementState)
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     const setIsWaitingForResponse = (robotId: string, isWaiting: boolean) => {
         const updatedDict = { ...missionControlState.isRobotMissionWaitingForResponseDict }
@@ -54,7 +56,7 @@ export const MissionControlProvider: FC<Props> = ({ children }) => {
             case MissionStatusRequest.Pause: {
                 setIsWaitingForResponse(robotId, true)
                 backendApi
-                    .pauseMission(robotId)
+                    .pauseMission(installation.installationCode, robotId)
                     .catch(() => {
                         const errorMessage = TranslateText('Failed to pause mission on {0}', [robotName])
                         setBanner(errorMessage, 'error')
@@ -67,7 +69,7 @@ export const MissionControlProvider: FC<Props> = ({ children }) => {
             case MissionStatusRequest.Resume: {
                 setIsWaitingForResponse(robotId, true)
                 backendApi
-                    .resumeMission(robotId)
+                    .resumeMission(installation.installationCode, robotId)
                     .catch(() => {
                         const errorMessage = TranslateText('Failed to resume mission on {0}', [robotName])
                         setBanner(errorMessage, 'error')
@@ -80,7 +82,7 @@ export const MissionControlProvider: FC<Props> = ({ children }) => {
             case MissionStatusRequest.Stop: {
                 setIsWaitingForResponse(robotId, true)
                 backendApi
-                    .stopMission(robotId)
+                    .stopMission(installation.installationCode, robotId)
                     .catch(() => {
                         const errorMessage = TranslateText('Failed to stop mission on {0}', [robotName])
                         setBanner(errorMessage, 'error')

@@ -51,7 +51,10 @@ namespace Api.Test.Controllers
             _ = await DatabaseUtilities.NewRobot(RobotStatus.Offline, installation);
 
             // Act
-            var response = await Client.GetAsync("/robots", TestContext.Current.CancellationToken);
+            var response = await Client.GetAsync(
+                $"/installations/{installation.InstallationCode}/robots",
+                TestContext.Current.CancellationToken
+            );
             var robots = await response.Content.ReadFromJsonAsync<List<RobotResponse>>(
                 SerializerOptions,
                 cancellationToken: TestContext.Current.CancellationToken
@@ -65,8 +68,8 @@ namespace Api.Test.Controllers
         [Fact]
         public async Task CheckThatReadRobotWithUnknownIdReturnsNotFound()
         {
-            const string RobotId = "IAmAnUnknownRobot";
-            const string Url = "/robots/" + RobotId;
+            var installation = await DatabaseUtilities.NewInstallation();
+            string Url = $"/installations/{installation.InstallationCode}/robots/IAmAnUnknownRobot";
             var response = await Client.GetAsync(Url, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         }
@@ -80,7 +83,7 @@ namespace Api.Test.Controllers
 
             // Act
             var robotResponse = await Client.GetAsync(
-                "/robots/" + robot.Id,
+                $"/installations/{installation.InstallationCode}/robots/{robot.Id}",
                 TestContext.Current.CancellationToken
             );
             var receivedRobot = await robotResponse.Content.ReadFromJsonAsync<RobotResponse>(

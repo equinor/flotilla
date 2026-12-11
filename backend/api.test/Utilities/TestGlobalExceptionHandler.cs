@@ -81,6 +81,7 @@ namespace Api.Test.Utilities
         [InlineData(typeof(MissionResumeException), StatusCodes.Status400BadRequest)]
         [InlineData(typeof(RobotNotFoundException), StatusCodes.Status404NotFound)]
         [InlineData(typeof(InstallationNotFoundException), StatusCodes.Status404NotFound)]
+        [InlineData(typeof(UnauthorizedAccessException), StatusCodes.Status403Forbidden)]
         [InlineData(typeof(RobotBusyException), StatusCodes.Status409Conflict)]
         [InlineData(
             typeof(RobotNotInSameInstallationAsMissionException),

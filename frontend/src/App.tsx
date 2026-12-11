@@ -2,7 +2,6 @@ import { AuthenticatedTemplate, UnauthenticatedTemplate } from '@azure/msal-reac
 import { FlotillaSite } from 'pages/FlotillaSite'
 import { LanguageProvider } from 'contexts/LanguageContext'
 import { AuthProvider } from 'contexts/AuthProvider'
-import { MediaStreamProvider } from 'contexts/MediaStreamContext'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { GlobalStyle } from 'components/Styles/GlobalStyle'
 
@@ -15,9 +14,7 @@ const App = () => (
         <AuthenticatedTemplate>
             <LanguageProvider>
                 <QueryClientProvider client={queryClient}>
-                    <MediaStreamProvider>
-                        <FlotillaSite />
-                    </MediaStreamProvider>
+                    <FlotillaSite />
                 </QueryClientProvider>
             </LanguageProvider>
         </AuthenticatedTemplate>

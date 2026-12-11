@@ -83,7 +83,7 @@ namespace Api.Test.Controllers
 
             // Act
             var response = await Client.GetAsync(
-                "missions/definitions",
+                $"installations/{installation.InstallationCode}/missions/definitions",
                 TestContext.Current.CancellationToken
             );
 
@@ -99,7 +99,7 @@ namespace Api.Test.Controllers
         public async Task CheckThatListAllMissionDefinitionsSucceedWhenThereAreNoMissionDefinitions()
         {
             var response = await Client.GetAsync(
-                "missions/definitions",
+                "installations/InstCode/missions/definitions",
                 TestContext.Current.CancellationToken
             );
 
@@ -154,7 +154,7 @@ namespace Api.Test.Controllers
                 query["isAdHoc"] = isAdHoc.Value;
 
             var response = await Client.PostAsJsonAsync(
-                "missions/definitions",
+                $"installations/{installation.InstallationCode}/missions/definitions",
                 query,
                 TestContext.Current.CancellationToken
             );
@@ -172,7 +172,7 @@ namespace Api.Test.Controllers
             Assert.Equal(isAdHoc ?? false, saved.IsAdHoc);
 
             var definition = await Client.GetFromJsonAsync<MissionDefinitionResponse>(
-                $"missions/definitions/{created.Id}",
+                $"installations/{installation.InstallationCode}/missions/definitions/{created.Id}",
                 SerializerOptions,
                 TestContext.Current.CancellationToken
             );
@@ -180,7 +180,7 @@ namespace Api.Test.Controllers
             Assert.Equal(isAdHoc ?? false, definition.IsAdHoc);
 
             var definitions = await Client.GetFromJsonAsync<List<MissionDefinitionResponse>>(
-                "missions/definitions",
+                $"installations/{installation.InstallationCode}/missions/definitions",
                 SerializerOptions,
                 TestContext.Current.CancellationToken
             );
@@ -218,7 +218,7 @@ namespace Api.Test.Controllers
             };
 
             var response = await Client.PostAsJsonAsync(
-                "missions/definitions",
+                "installations/InstCode/missions/definitions",
                 query,
                 TestContext.Current.CancellationToken
             );
@@ -245,7 +245,7 @@ namespace Api.Test.Controllers
             };
 
             var response = await Client.PatchAsJsonAsync(
-                "missions/definitions/some-id",
+                "installations/InstCode/missions/definitions/some-id",
                 query,
                 TestContext.Current.CancellationToken
             );
@@ -316,7 +316,7 @@ namespace Api.Test.Controllers
 
             // Act
             var response = await Client.PatchAsJsonAsync(
-                $"missions/definitions/{missionDefinition.Id}",
+                $"installations/{installation.InstallationCode}/missions/definitions/{missionDefinition.Id}",
                 query,
                 TestContext.Current.CancellationToken
             );
@@ -401,7 +401,7 @@ namespace Api.Test.Controllers
 
             // Act
             var response = await Client.PatchAsJsonAsync(
-                $"missions/definitions/{missionDefinition.Id}",
+                $"installations/{installation.InstallationCode}/missions/definitions/{missionDefinition.Id}",
                 query,
                 TestContext.Current.CancellationToken
             );
@@ -469,7 +469,7 @@ namespace Api.Test.Controllers
 
             // Act
             var response = await Client.PatchAsJsonAsync(
-                $"missions/definitions/{missionDefinition.Id}",
+                $"installations/{installation.InstallationCode}/missions/definitions/{missionDefinition.Id}",
                 query,
                 TestContext.Current.CancellationToken
             );
@@ -529,7 +529,7 @@ namespace Api.Test.Controllers
 
             // Act
             var response = await Client.PostAsJsonAsync(
-                "missions/definitions",
+                $"installations/{installation.InstallationCode}/missions/definitions",
                 query,
                 TestContext.Current.CancellationToken
             );
@@ -589,7 +589,7 @@ namespace Api.Test.Controllers
 
             // Act
             var response = await Client.PostAsJsonAsync(
-                "missions/definitions",
+                $"installations/{installation.InstallationCode}/missions/definitions",
                 query,
                 TestContext.Current.CancellationToken
             );
@@ -649,7 +649,7 @@ namespace Api.Test.Controllers
 
             // Act
             var response = await Client.PostAsJsonAsync(
-                "missions/definitions",
+                $"installations/{installation.InstallationCode}/missions/definitions",
                 query,
                 TestContext.Current.CancellationToken
             );
@@ -727,7 +727,7 @@ namespace Api.Test.Controllers
 
             // Act
             var response = await Client.PatchAsJsonAsync(
-                $"missions/definitions/{missionDefinition.Id}",
+                $"installations/{installation.InstallationCode}/missions/definitions/{missionDefinition.Id}",
                 query,
                 TestContext.Current.CancellationToken
             );

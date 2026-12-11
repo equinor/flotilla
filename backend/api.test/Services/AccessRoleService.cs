@@ -5,6 +5,8 @@ using Api.Database.Context;
 using Api.Database.Models;
 using Api.Services;
 using Api.Test.Database;
+using Api.Test.Mocks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
@@ -18,6 +20,7 @@ public class AccessRoleServiceTest : IAsyncLifetime
     public required PostgreSqlContainer Container;
     public required IAccessRoleService AccessRoleService;
     public required FlotillaDbContext Context;
+    public required MockHttpContextAccessor HttpContextAccessor;
 
     public async ValueTask InitializeAsync()
     {
@@ -32,13 +35,8 @@ public class AccessRoleServiceTest : IAsyncLifetime
         DatabaseUtilities = sp.GetRequiredService<DatabaseUtilities>();
         AccessRoleService = sp.GetRequiredService<IAccessRoleService>();
 
-        var http = sp.GetRequiredService<IHttpContextAccessor>();
-        http.HttpContext = new DefaultHttpContext
-        {
-            User = new ClaimsPrincipal(
-                new ClaimsIdentity([new Claim(ClaimTypes.Role, "Role.Admin")], "TestAuth")
-            ),
-        };
+        HttpContextAccessor = (MockHttpContextAccessor)
+            sp.GetRequiredService<IHttpContextAccessor>();
     }
 
     public ValueTask DisposeAsync()
@@ -96,6 +94,20 @@ public class AccessRoleServiceTest : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetAllowedInstallationCodes_WithInstallationInRoute_ReturnsOnlyThatInstallation()
+    {
+        HttpContextAccessor.SetHttpContextRoles(["Role.User.HUA", "Role.User.KAA"]);
+        var request = new DefaultHttpContext();
+        request.Request.RouteValues[Api.Services.AccessRoleService.INSTALLATION_CODE_ROUTE_KEY] =
+            "kaa";
+        HttpContextAccessor.HttpContext = request;
+
+        var result = await AccessRoleService.GetAllowedInstallationCodes(AccessMode.Read);
+
+        Assert.Equal(["KAA"], result);
+    }
+
+    [Fact]
     public async Task GetAllowedInstallationCodes_WriteMode_WithReadOnlyRole_ReturnsEmpty()
     {
         var identity = new ClaimsIdentity(
@@ -126,5 +138,34 @@ public class InstallationAccessPolicyTest
         );
 
         Assert.Equal(expected, AccessRoleService.HasAnyInstallationAccess(user, accessMode));
+    }
+
+    [Theory]
+    [InlineData("Role.Admin", "kaa", AccessMode.Write, true)]
+    [InlineData("Role.User.KAA", "kaa", AccessMode.Write, true)]
+    [InlineData("Role.User.HUA", "kaa", AccessMode.Read, false)]
+    [InlineData("Role.ReadOnly.KAA", "kaa", AccessMode.Read, true)]
+    [InlineData("Role.ReadOnly.KAA", "kaa", AccessMode.Write, false)]
+    [InlineData("Role.ReadOnly.HUA", null, AccessMode.Read, true)]
+    public void HasRequestedInstallationAccess(
+        string role,
+        string? routeInstallationCode,
+        AccessMode accessMode,
+        bool expected
+    )
+    {
+        var user = new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], "TestAuth")
+        );
+        var httpContext = new DefaultHttpContext();
+        if (routeInstallationCode is not null)
+            httpContext.Request.RouteValues[AccessRoleService.INSTALLATION_CODE_ROUTE_KEY] =
+                routeInstallationCode;
+        var context = new AuthorizationHandlerContext([], user, httpContext);
+
+        Assert.Equal(
+            expected,
+            AccessRoleService.HasRequestedInstallationAccess(context, accessMode)
+        );
     }
 }

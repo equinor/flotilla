@@ -1,7 +1,8 @@
 import { Autocomplete, Typography, Icon } from '@equinor/eds-core-react'
 import styled from 'styled-components'
 import { useLanguageContext } from 'contexts/LanguageContext'
-import { useState } from 'react'
+import { useState, useContext } from 'react'
+import { InstallationContext } from 'contexts/InstallationContext'
 import { RobotWithoutTelemetry, RobotStatus } from 'models/Robot'
 import { MissionDefinition } from 'models/MissionDefinition'
 import { Icons } from 'utils/icons'
@@ -60,6 +61,7 @@ export const ScheduleMissionDialog = (props: IProps) => {
     const [verificationDialogType, setVerificationDialogType] = useState<InspectionAreaDialogType | null>(null)
     const [missionsToSchedule, setMissionsToSchedule] = useState<MissionDefinition[]>()
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
     const filteredRobots = enabledRobots.filter(
         (r) =>
             r.status === RobotStatus.Available ||
@@ -100,15 +102,18 @@ export const ScheduleMissionDialog = (props: IProps) => {
         if (!selectedRobot) return
 
         missions.forEach((mission) => {
-            backendApi.scheduleMissionDefinition(mission.id, selectedRobot.id).catch((e) => {
-                const errorMessage = TranslateText('Failed to schedule mission') + ` '${mission.name}'. ${e.message}`
-                setBanner(errorMessage, 'error')
-                setLoadingRobotMissionSet((currentSet: Set<string>) => {
-                    const updatedSet: Set<string> = new Set(currentSet)
-                    updatedSet.delete(String(mission.name + selectedRobot.id))
-                    return updatedSet
+            backendApi
+                .scheduleMissionDefinition(installation.installationCode, mission.id, selectedRobot.id)
+                .catch((e) => {
+                    const errorMessage =
+                        TranslateText('Failed to schedule mission') + ` '${mission.name}'. ${e.message}`
+                    setBanner(errorMessage, 'error')
+                    setLoadingRobotMissionSet((currentSet: Set<string>) => {
+                        const updatedSet: Set<string> = new Set(currentSet)
+                        updatedSet.delete(String(mission.name + selectedRobot.id))
+                        return updatedSet
+                    })
                 })
-            })
             setLoadingRobotMissionSet((currentSet: Set<string>) => {
                 const updatedSet: Set<string> = new Set(currentSet)
                 updatedSet.add(String(mission.name + selectedRobot.id))

@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("inspectionAreas")]
+    [Route("installations/{installationCode}/inspectionAreas")]
     public class InspectionAreaController(
         ILogger<InspectionAreaController> logger,
         IInspectionAreaService inspectionAreaService,
@@ -17,10 +17,10 @@ namespace Api.Controllers
     ) : ControllerBase
     {
         /// <summary>
-        /// List all inspection areas in the Flotilla database
+        /// List all inspection areas in the installation
         /// </summary>
         /// <remarks>
-        /// <para> This query gets all inspection areas </para>
+        /// <para> This query gets all inspection areas in the installation </para>
         /// </remarks>
         [HttpGet]
         [Authorize(Policy = Role.Any)]
@@ -44,7 +44,7 @@ namespace Api.Controllers
         /// <remarks>
         /// <para> This query gets all inspection areas in specified installation</para>
         /// </remarks>
-        [HttpGet("installation/{installationCode}")]
+        [HttpGet("/inspectionAreas/installation/{installationCode}")]
         [Authorize(Policy = Role.Any)]
         [ProducesResponseType(typeof(IList<InspectionAreaResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -122,8 +122,9 @@ namespace Api.Controllers
         /// Update the inspection area json polygon
         /// </summary>
         [HttpPatch]
-        [Authorize(Policy = Role.Any)]
+        [Authorize(Policy = Role.User)]
         [Route("{inspectionAreaId}/area-polygon")]
+        [Route("/inspectionAreas/{inspectionAreaId}/area-polygon")]
         [ProducesResponseType(typeof(ActionResult<InspectionArea>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -205,7 +206,11 @@ namespace Api.Controllers
             );
             return CreatedAtAction(
                 nameof(GetInspectionAreaById),
-                new { id = newInspectionArea.Id },
+                new
+                {
+                    installationCode = newInspectionArea.Installation.InstallationCode,
+                    id = newInspectionArea.Id,
+                },
                 new InspectionAreaResponse(newInspectionArea)
             );
         }

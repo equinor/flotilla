@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("robots")]
+    [Route("installations/{installationCode}/robots")]
     public class RobotController(
         ILogger<RobotController> logger,
         IRobotService robotService,
@@ -18,10 +18,10 @@ namespace Api.Controllers
     ) : ControllerBase
     {
         /// <summary>
-        ///     List all robots.
+        ///     List all robots on the installation.
         /// </summary>
         /// <remarks>
-        ///     <para> This query gets all robots </para>
+        ///     <para> This query gets all robots on the installation </para>
         /// </remarks>
         [HttpGet]
         [Authorize(Policy = Role.Any)]
@@ -43,7 +43,7 @@ namespace Api.Controllers
         ///     <para> This query gets all robots, filtered by installation </para>
         /// </remarks>
         [HttpGet]
-        [Route("installation-code/{installationCode}")]
+        [Route("/robots/installation-code/{installationCode}")]
         [Authorize(Policy = Role.Any)]
         [ProducesResponseType(typeof(IList<RobotResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

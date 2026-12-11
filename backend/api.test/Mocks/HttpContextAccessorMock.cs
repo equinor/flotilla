@@ -2,18 +2,24 @@
 using System.Linq;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 
 namespace Api.Test.Mocks
 {
     public class MockHttpContextAccessor : IHttpContextAccessor
     {
-        private HttpContext? CustomRolesHttpContext { get; set; }
+        private readonly HttpContextAccessor requestHttpContextAccessor = new();
 
-        private static HttpContext GetHttpContextWithRoles(List<string> roles)
+        public List<string> Roles { get; private set; } = ["Role.Admin"];
+
+        private HttpContext GetHttpContextWithRoles()
         {
             var context = new DefaultHttpContext();
+            context.Request.RouteValues = new RouteValueDictionary(
+                requestHttpContextAccessor.HttpContext?.Request.RouteValues
+            );
 
-            var claims = roles.Select(r => new Claim(ClaimTypes.Role, r)).ToList();
+            var claims = Roles.Select(r => new Claim(ClaimTypes.Role, r)).ToList();
             var identity = new ClaimsIdentity(claims, "mock");
             var principal = new ClaimsPrincipal(identity);
 
@@ -24,19 +30,13 @@ namespace Api.Test.Mocks
 
         public void SetHttpContextRoles(List<string> roles)
         {
-            CustomRolesHttpContext = GetHttpContextWithRoles(roles);
+            Roles = roles;
         }
 
         public HttpContext? HttpContext
         {
-            get
-            {
-                if (CustomRolesHttpContext is not null)
-                    return CustomRolesHttpContext;
-
-                return GetHttpContextWithRoles(["Role.Admin"]);
-            }
-            set { }
+            get => GetHttpContextWithRoles();
+            set => requestHttpContextAccessor.HttpContext = value;
         }
     }
 }

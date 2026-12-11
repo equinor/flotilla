@@ -463,15 +463,16 @@ public class TestComputedAutoSchedules : IAsyncLifetime
             TestAuthHandler.AuthenticationScheme
         );
         using var renamed = await client.PatchAsJsonAsync(
-            $"missions/definitions/{_definition.Id}",
+            $"installations/{_definition.InstallationCode}/missions/definitions/{_definition.Id}",
             new { name = "Renamed without changing the schedule" },
             Token
         );
         Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
-        var path = $"missions/definitions/{_definition.Id}/skip-auto-mission";
+        var path =
+            $"installations/{_definition.InstallationCode}/missions/definitions/{_definition.Id}/skip-auto-mission";
         var options = TestSetupHelpers.ConfigureJsonSerializerOptions();
         var upcoming = await client.GetFromJsonAsync<AutoScheduleOccurrenceResponse[]>(
-            $"missions/definitions/auto-scheduled?installationCode={_definition.InstallationCode}",
+            $"installations/{_definition.InstallationCode}/missions/definitions/auto-scheduled",
             options,
             Token
         );
@@ -480,14 +481,15 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, skipped.StatusCode);
         Assert.Equal(instant, (await _context.AutoScheduleSkips.SingleAsync(Token)).ScheduledAt);
         upcoming = await client.GetFromJsonAsync<AutoScheduleOccurrenceResponse[]>(
-            $"missions/definitions/auto-scheduled?installationCode={_definition.InstallationCode}",
+            $"installations/{_definition.InstallationCode}/missions/definitions/auto-scheduled",
             options,
             Token
         );
         var occurrence = Assert.Single(upcoming!);
         Assert.Equal(AutoScheduleOccurrenceStatus.Skipped, occurrence.Status);
         Assert.Equal((await PersistedSkipId(instant)).ToString(), occurrence.SkipId);
-        var undoPath = $"missions/definitions/{_definition.Id}/auto-schedule-skips";
+        var undoPath =
+            $"installations/{_definition.InstallationCode}/missions/definitions/{_definition.Id}/auto-schedule-skips";
         using var restored = await client.DeleteAsync($"{undoPath}/{occurrence.SkipId}", Token);
         Assert.Equal(HttpStatusCode.NoContent, restored.StatusCode);
         Assert.Empty(await _context.AutoScheduleSkips.ToListAsync(Token));
@@ -512,7 +514,8 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             TestAuthHandler.AuthenticationScheme
         );
-        var path = $"missions/definitions/{_definition.Id}";
+        var path =
+            $"installations/{_definition.InstallationCode}/missions/definitions/{_definition.Id}";
         var originalName = _definition.Name;
         var originalNext = (await Next()).ScheduledAt;
         var jobsBefore = _jobNumber;

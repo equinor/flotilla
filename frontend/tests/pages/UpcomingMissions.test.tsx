@@ -111,11 +111,15 @@ test('skip API preserves fractional timestamps and undo deletes by opaque skip I
     const remove = vi.spyOn(caller, 'DELETE').mockResolvedValue({ content: '', headers: new Headers() })
     const api = new BackendApi(caller)
     const scheduledAt = '2026-10-17T01:00:00.123456+02:00'
-    await api.skipAutoScheduledMission('mission-id', scheduledAt)
+    await api.skipAutoScheduledMission('AAA', 'mission-id', scheduledAt)
     const skipId = '9007199254740993'
-    await api.unskipAutoScheduledMission('mission-id', skipId)
-    expect(put).toHaveBeenCalledWith('missions/definitions/mission-id/skip-auto-mission', { scheduledAt })
-    expect(remove).toHaveBeenCalledExactlyOnceWith(`missions/definitions/mission-id/auto-schedule-skips/${skipId}`)
+    await api.unskipAutoScheduledMission('AAA', 'mission-id', skipId)
+    expect(put).toHaveBeenCalledWith('installations/AAA/missions/definitions/mission-id/skip-auto-mission', {
+        scheduledAt,
+    })
+    expect(remove).toHaveBeenCalledExactlyOnceWith(
+        `installations/AAA/missions/definitions/mission-id/auto-schedule-skips/${skipId}`
+    )
 })
 
 test('dashboard shows all planned occurrences, including after midnight, without skip controls', () => {
@@ -146,6 +150,7 @@ test.each([AutoScheduleOccurrenceStatus.Scheduled, AutoScheduleOccurrenceStatus.
         expect(
             status === AutoScheduleOccurrenceStatus.Skipped ? state.unskip : state.skip
         ).toHaveBeenCalledExactlyOnceWith(
+            'test',
             'mission-id',
             status === AutoScheduleOccurrenceStatus.Skipped ? '42' : tomorrow.scheduledAt
         )
@@ -206,7 +211,7 @@ test('expanded list includes skipped missions and undo restores only the selecte
     act(() => button('Undo skip').click())
     expect(document.body.textContent).toContain('Restore Inspection scheduled for 17/10')
     await act(async () => button('Undo skip', 'dialog button').click())
-    expect(state.unskip).toHaveBeenCalledExactlyOnceWith('skipped-mission', skipped.skipId)
+    expect(state.unskip).toHaveBeenCalledExactlyOnceWith('test', 'skipped-mission', skipped.skipId)
     expect(state.skip).not.toHaveBeenCalled()
     expect(state.refresh).toHaveBeenCalledOnce()
     render(<NextAutoScheduleMissionView />)
@@ -255,5 +260,7 @@ test('name-only edits do not resend a legacy fractional schedule', async () => {
     )
     render(<MissionNameEditDialog mission={tomorrow.mission} isOpen onClose={vi.fn()} />)
     await act(async () => button('Update').click())
-    expect(state.update).toHaveBeenCalledExactlyOnceWith(tomorrow.mission.id, { name: tomorrow.mission.name })
+    expect(state.update).toHaveBeenCalledExactlyOnceWith('test', tomorrow.mission.id, {
+        name: tomorrow.mission.name,
+    })
 })

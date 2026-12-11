@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("plants")]
+    [Route("installations/{installationCode}/plants")]
     public class PlantController(
         ILogger<PlantController> logger,
         IPlantService plantService,
@@ -15,10 +15,10 @@ namespace Api.Controllers
     ) : ControllerBase
     {
         /// <summary>
-        /// List all plants in the Flotilla database
+        /// List all plants in the installation
         /// </summary>
         /// <remarks>
-        /// <para> This query gets all plants </para>
+        /// <para> This query gets all plants in the installation </para>
         /// </remarks>
         [HttpGet]
         [Authorize(Policy = Role.Any)]
@@ -91,7 +91,11 @@ namespace Api.Controllers
 
             var newPlant = await plantService.Create(plant);
             logger.LogInformation("Succesfully created new plant with id '{plantId}'", newPlant.Id);
-            return CreatedAtAction(nameof(GetPlantById), new { id = newPlant.Id }, newPlant);
+            return CreatedAtAction(
+                nameof(GetPlantById),
+                new { installationCode = newPlant.Installation.InstallationCode, id = newPlant.Id },
+                newPlant
+            );
         }
 
         /// <summary>

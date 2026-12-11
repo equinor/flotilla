@@ -41,7 +41,7 @@ namespace Api.Test.Controllers
 
             // Act
             string goToDockingPositionUrl =
-                $"/emergency-action/{installationCode}/abort-current-missions-and-send-all-robots-to-safe-zone";
+                $"/installations/{installationCode}/emergency-action/abort-current-missions-and-send-all-robots-to-safe-zone";
             var missionResponse = await Client.PostAsync(
                 goToDockingPositionUrl,
                 null,

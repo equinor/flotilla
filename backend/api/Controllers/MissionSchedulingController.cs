@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("missions")]
+    [Route("installations/{installationCode}/missions")]
     public class MissionSchedulingController(
         IMissionDefinitionService missionDefinitionService,
         IMissionRunService missionRunService,
@@ -117,6 +117,7 @@ namespace Api.Controllers
         ///     <para> This query schedules an existing mission and adds it to the database </para>
         /// </remarks>
         [HttpPost("schedule/{missionDefinitionId}")]
+        [HttpPost("/missions/schedule/{missionDefinitionId}")]
         [Authorize(Policy = Role.User)]
         [ProducesResponseType(typeof(MissionRun), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]

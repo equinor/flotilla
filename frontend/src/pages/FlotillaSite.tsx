@@ -19,6 +19,7 @@ import { InspectionsProvider } from 'contexts/InspectionsContext'
 import { MissionDefinitionsProvider } from 'contexts/MissionDefinitionsContext'
 import { MissionRunsProvider } from 'contexts/MissionRunsContext'
 import { MissionControlProvider } from 'contexts/MissionControlContext'
+import { MediaStreamProvider } from 'contexts/MediaStreamContext'
 import styled from 'styled-components'
 import { useLanguageContext } from 'contexts/LanguageContext'
 import { CloeDataViewPage } from './DataViewPage/CloeDataViewPage'
@@ -73,7 +74,7 @@ const InstallationLayout = () => {
     const { TranslateText } = useLanguageContext()
     const installation = useInstallationOrUndefined(installationCode!)
 
-    if (!installation) {
+    if (!installation || installation.installationCode.toLowerCase() !== installationCode!.toLowerCase()) {
         return (
             <StyledLoading>
                 <CircularProgress />
@@ -103,7 +104,9 @@ const InstallationLayout = () => {
                                         {/* MissionRunsProvider Requires SignalR, Alert and Installation */}
                                         <MissionControlProvider>
                                             {/* MissionControlProvider Requires Alert and AssetContext */}
-                                            <Outlet />
+                                            <MediaStreamProvider>
+                                                <Outlet />
+                                            </MediaStreamProvider>
                                         </MissionControlProvider>
                                     </MissionRunsProvider>
                                 </MissionDefinitionsProvider>

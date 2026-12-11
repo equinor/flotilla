@@ -4,7 +4,8 @@ import { useAlertContext } from 'contexts/AlertContext'
 import { Button } from '@equinor/eds-core-react'
 import { tokens } from '@equinor/eds-tokens'
 import styled from 'styled-components'
-import { useState } from 'react'
+import { useState, useContext } from 'react'
+import { InstallationContext } from 'contexts/InstallationContext'
 import { useBackendApi } from 'api/UseBackendApi'
 
 const StyledTextButton = styled(Button)`
@@ -19,11 +20,12 @@ export const ReturnHomeButton = ({ robot }: { robot: RobotWithoutTelemetry }) =>
     const { setBanner } = useAlertContext()
     const [isDisabled, setIsDisabled] = useState(false)
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     const returnRobotToHome = () => {
         disableButton()
 
-        backendApi.returnRobotToHome(robot.id).catch(() => {
+        backendApi.returnRobotToHome(installation.installationCode, robot.id).catch(() => {
             const errorMessage = TranslateText('Failed to send robot {0} home', [robot.name ?? ''])
             setBanner(errorMessage, 'error')
         })

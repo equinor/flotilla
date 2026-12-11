@@ -39,6 +39,7 @@ const useMissionSelector = (missionId: string | undefined, lookupInspectionId: s
     const [selectedMission, setSelectedMission] = useState<Mission>()
     const { registerEvent, connectionReady } = useSignalRContext()
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     useEffect(() => {
         if (!connectionReady) return
@@ -51,7 +52,7 @@ const useMissionSelector = (missionId: string | undefined, lookupInspectionId: s
     useEffect(() => {
         if (!lookupInspectionId) return
         backendApi
-            .getMissionRunByTaskId(lookupInspectionId)
+            .getMissionRunByTaskId(installation.installationCode, lookupInspectionId)
             .then((mission) => {
                 setSearchParams(
                     (prev) => {
@@ -78,7 +79,7 @@ const useMissionSelector = (missionId: string | undefined, lookupInspectionId: s
         if (selectedMission?.id === missionId) return
 
         backendApi
-            .getMissionRunById(missionId)
+            .getMissionRunById(installation.installationCode, missionId)
             .then((mission) => {
                 setSelectedMission(mission)
             })

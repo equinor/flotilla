@@ -60,9 +60,8 @@ namespace Api.Test.Controllers
             );
 
             // Act
-            const string Url = "/plants";
             var response = await Client.PostAsync(
-                Url,
+                $"/installations/{installation.InstallationCode}/plants",
                 content,
                 TestContext.Current.CancellationToken
             );

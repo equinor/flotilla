@@ -1,5 +1,6 @@
 import { Button, Typography } from '@equinor/eds-core-react'
-import { useState } from 'react'
+import { useState, useContext } from 'react'
+import { InstallationContext } from 'contexts/InstallationContext'
 import { useBackendApi } from 'api/UseBackendApi'
 import { StyledDialog } from 'components/Styles/StyledComponents'
 import { useAlertContext } from 'contexts/AlertContext'
@@ -21,6 +22,7 @@ export const SkipAutoMissionDialog = ({
     onClose: () => void
 }) => {
     const api = useBackendApi()
+    const { installation } = useContext(InstallationContext)
     const { TranslateText, language } = useLanguageContext()
     const { setBanner } = useAlertContext()
     const { autoScheduleOccurrences, autoScheduleError, refreshOccurrences } = useMissionDefinitionsContext()
@@ -44,8 +46,17 @@ export const SkipAutoMissionDialog = ({
         try {
             if (undoSkip) {
                 if (!occurrence.skipId) throw new Error('Missing skip ID')
-                await api.unskipAutoScheduledMission(occurrence.mission.id, occurrence.skipId)
-            } else await api.skipAutoScheduledMission(occurrence.mission.id, occurrence.scheduledAt)
+                await api.unskipAutoScheduledMission(
+                    installation.installationCode,
+                    occurrence.mission.id,
+                    occurrence.skipId
+                )
+            } else
+                await api.skipAutoScheduledMission(
+                    installation.installationCode,
+                    occurrence.mission.id,
+                    occurrence.scheduledAt
+                )
             onClose()
         } catch {
             setBanner(

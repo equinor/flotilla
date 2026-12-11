@@ -60,7 +60,7 @@ namespace Api.Test.Controllers
             await definitions.Create(mission);
 
             using var response = await client.PatchAsJsonAsync(
-                $"missions/definitions/{mission.Id}",
+                $"installations/{mission.InstallationCode}/missions/definitions/{mission.Id}",
                 new { schedulingTimesCETperWeek = Array.Empty<object>() },
                 TestContext.Current.CancellationToken
             );
@@ -80,7 +80,7 @@ namespace Api.Test.Controllers
             );
             Assert.Null(persisted.AutoScheduleFrequency);
             var reloaded = await client.GetFromJsonAsync<MissionDefinitionResponse>(
-                $"missions/definitions/{mission.Id}",
+                $"installations/{mission.InstallationCode}/missions/definitions/{mission.Id}",
                 options,
                 TestContext.Current.CancellationToken
             );

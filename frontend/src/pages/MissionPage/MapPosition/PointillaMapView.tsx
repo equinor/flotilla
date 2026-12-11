@@ -2,7 +2,8 @@ import { MapContainer, Polygon } from 'react-leaflet'
 import AuthTileLayer from './PointillaMap'
 import 'leaflet/dist/leaflet.css'
 import L, { LatLngBoundsExpression } from 'leaflet'
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState, useContext } from 'react'
+import { InstallationContext } from 'contexts/InstallationContext'
 import { PointillaMapInfo } from 'models/PointillaMapInfo'
 import styled, { createGlobalStyle } from 'styled-components'
 import { MapCompass } from 'utils/MapCompass'
@@ -142,12 +143,13 @@ export function PlantMap({
     const [mapInfo, setMapInfo] = useState<PointillaMapInfo | undefined>(undefined)
     const [map, setMap] = useState<L.Map | null>(null)
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
     const expandedTaskGroups = useRef(new Set<string>())
 
     const loadMap = async () => {
         if (!map) return
         backendApi
-            .getFloorMapInfo(plantCode, floorId)
+            .getFloorMapInfo(installation.installationCode, plantCode, floorId)
             .then((info) => {
                 setMapInfo(info)
                 if (info) setMapOptions(map, info)
@@ -190,11 +192,12 @@ export function MissionDefinitionPlantMap({ plantCode, floorId, tasks }: Mission
     const [mapInfo, setMapInfo] = useState<PointillaMapInfo | undefined>(undefined)
     const [map, setMap] = useState<L.Map | null>(null)
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     const loadMap = async () => {
         if (!map) return
         backendApi
-            .getFloorMapInfo(plantCode, floorId)
+            .getFloorMapInfo(installation.installationCode, plantCode, floorId)
             .then((info) => {
                 setMapInfo(info)
                 if (info) setMapOptions(map, info)
@@ -266,6 +269,7 @@ export function useInspectionsPlantMapData(
     const [mapInfo, setMapInfo] = useState<PointillaMapInfo | undefined>(undefined)
     const [map, setMap] = useState<L.Map | null>(null)
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     const inspectionWithPositions = inspections.filter(
         (i) => i.targetPosition !== null && i.targetPosition !== undefined
@@ -274,7 +278,7 @@ export function useInspectionsPlantMapData(
     const loadMap = async () => {
         if (!map) return
         backendApi
-            .getFloorMapInfo(plantCode, floorId)
+            .getFloorMapInfo(installation.installationCode, plantCode, floorId)
             .then((info) => {
                 setMapInfo(info)
                 if (info) setMapOptions(map, info)
@@ -315,6 +319,7 @@ export function PlantPolygonMap({ inspectionArea, floorId }: PlantPolygonMapProp
     const [mapInfo, setMapInfo] = useState<PointillaMapInfo | undefined>(undefined)
     const [map, setMap] = useState<L.Map | null>(null)
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     const { enabledRobots } = useAssetContext()
     const robotIdsInArea = enabledRobots.filter((r) => r.currentInspectionAreaId === inspectionArea.id).map((r) => r.id)
@@ -326,7 +331,7 @@ export function PlantPolygonMap({ inspectionArea, floorId }: PlantPolygonMapProp
     const loadMap = async () => {
         if (!map) return
         backendApi
-            .getFloorMapInfo(plantCode, floorId)
+            .getFloorMapInfo(installation.installationCode, plantCode, floorId)
             .then((info) => {
                 setMapInfo(info)
                 if (info) setMapOptions(map, info)

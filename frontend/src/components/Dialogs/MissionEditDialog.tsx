@@ -11,7 +11,8 @@ import { StyledDialog } from 'components/Styles/StyledComponents'
 import { allDays, DaysOfWeek, TimeAndDay } from 'models/AutoScheduleFrequency'
 import { MissionDefinition } from 'models/MissionDefinition'
 import { MissionDefinitionUpdateForm } from 'models/MissionDefinitionUpdateForm'
-import { ChangeEvent, useState } from 'react'
+import { ChangeEvent, useState, useContext } from 'react'
+import { InstallationContext } from 'contexts/InstallationContext'
 import styled from 'styled-components'
 import { useBackendApi } from 'api/UseBackendApi'
 
@@ -81,6 +82,7 @@ const useMissionUpdater = () => {
     const { TranslateText } = useLanguageContext()
     const { setBanner } = useAlertContext()
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     const updateMission = (
         mission: MissionDefinition,
@@ -88,7 +90,7 @@ const useMissionUpdater = () => {
         onSuccess: () => void
     ) => {
         backendApi
-            .updateMissionDefinition(mission.id, partialForm)
+            .updateMissionDefinition(installation.installationCode, mission.id, partialForm)
             .then(onSuccess)
             .catch(() => {
                 const errorMessage = TranslateText('Failed to update inspection')

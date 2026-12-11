@@ -132,7 +132,10 @@ export const RobotPage = ({ robot }: RobotPageProps) => {
         queryKey: ['fetchCurrentInspectionArea', robot.id],
         queryFn: async () => {
             if (robot && robot.currentInspectionAreaId)
-                return await backendApi.getInspectionAreaById(robot.currentInspectionAreaId)
+                return await backendApi.getInspectionAreaById(
+                    installation.installationCode,
+                    robot.currentInspectionAreaId
+                )
             return null
         },
         retry: 2,
@@ -245,12 +248,13 @@ const MaintenanceButton = ({ robotId, robotStatus }: MaintenanceButtonProps) => 
     const { TranslateText } = useLanguageContext()
     const [isStoppingDueToMaintenance, setIsStoppingDueToMaintenance] = useState(false)
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     const onSetMaintenenceMode = () => {
         setIsStoppingDueToMaintenance(true)
 
         backendApi
-            .setMaintenanceMode(robotId)
+            .setMaintenanceMode(installation.installationCode, robotId)
             .then(() => {
                 setIsStoppingDueToMaintenance(false)
             })
@@ -262,7 +266,7 @@ const MaintenanceButton = ({ robotId, robotStatus }: MaintenanceButtonProps) => 
 
     const onReleaseMaintenanceMode = () => {
         backendApi
-            .releaseMaintenanceMode(robotId)
+            .releaseMaintenanceMode(installation.installationCode, robotId)
             .then(() => {})
             .catch(() => {
                 console.log(`Unable to release maintenance mode on robot with id ${robotId}. `)

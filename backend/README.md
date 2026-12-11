@@ -95,6 +95,13 @@ broker ACLs. They are the only control over who can register or redirect a robot
 Robot commands and scheduling require installation write access in addition to
 the global operator role.
 
+Installation data is served under `/installations/{installationCode}/...`. On these
+routes the `User` and `Any` policies require write or read access to that
+installation, and services only return data from it, so an id from another
+installation returns 404. Every endpoint must be admin only, have
+`{installationCode}` in its route, or be listed as an exception in
+`ProtectedEndpointsTests`.
+
 ### Running against a local Keycloak
 
 ```bash
@@ -130,7 +137,7 @@ The armada integration tests run the backend against the same realm, under `ASPN
 
 Requires compatible ISAR/robot support for `stored_mission`, an installed mission UID, and operator write access to the installation.
 
-Create a definition with `POST /missions/definitions`:
+Create a definition with `POST /installations/{installationCode}/missions/definitions`:
 
 ```json
 {
@@ -143,7 +150,7 @@ Create a definition with `POST /missions/definitions`:
 }
 ```
 
-Use the returned definition ID in `POST /missions/schedule/{definitionId}` with `{"robotId":"ROBOT_ID"}`; the robot must be in that inspection area.
+Use the returned definition ID in `POST /installations/{installationCode}/missions/schedule/{definitionId}` with `{"robotId":"ROBOT_ID"}`; the robot must be in that inspection area.
 For daily runs, select all seven days and a time under the definition's **Automated scheduling**.
 
 ## Monitoring

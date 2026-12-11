@@ -1,5 +1,6 @@
 import { createContext, FC, useContext, useEffect, useMemo, useState } from 'react'
 import { useBackendApi } from 'api/UseBackendApi'
+import { InstallationContext } from './InstallationContext'
 import { createMediaStreamManager, MediaStreamState } from './MediaStreamManager'
 
 interface IMediaStreamContext extends Pick<
@@ -24,10 +25,11 @@ const MediaStreamContext = createContext<IMediaStreamContext>({
 export const MediaStreamProvider: FC<{ children: React.ReactNode }> = ({ children }) => {
     const [mediaStreams, setMediaStreams] = useState<Record<string, MediaStreamState>>({})
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
     const manager = useMemo(
         () =>
             createMediaStreamManager(
-                (robotId) => backendApi.getRobotMediaConfig(robotId),
+                (robotId) => backendApi.getRobotMediaConfig(installation.installationCode, robotId),
                 (robotId, state) =>
                     setMediaStreams((previous) => {
                         const next = { ...previous }
@@ -36,7 +38,7 @@ export const MediaStreamProvider: FC<{ children: React.ReactNode }> = ({ childre
                         return next
                     })
             ),
-        [backendApi]
+        [backendApi, installation.installationCode]
     )
 
     useEffect(() => () => manager.dispose(), [manager])

@@ -85,7 +85,8 @@ namespace Api.Test.Controllers
                 [task],
                 writeToDatabase: true
             );
-            string missionsUrl = $"/missions/schedule/{missionDefinition.Id}";
+            string missionsUrl =
+                $"/installations/{installation.InstallationCode}/missions/schedule/{missionDefinition.Id}";
 
             // Act
             var query = new ScheduledMissionQuery { RobotId = robot.Id };
@@ -162,7 +163,8 @@ namespace Api.Test.Controllers
                 "application/json"
             );
 
-            string missionsUrl = $"/missions/schedule/{missionDefinition.Id}";
+            string missionsUrl =
+                $"/installations/{installation.InstallationCode}/missions/schedule/{missionDefinition.Id}";
             _ = await Client.PostAsync(missionsUrl, content, TestContext.Current.CancellationToken);
 
             var responseMissionOne = await Client.PostAsync(
@@ -194,7 +196,7 @@ namespace Api.Test.Controllers
             );
 
             var responseActiveMissionRuns = await Client.GetAsync(
-                "/missions/runs?pageSize=50",
+                $"/installations/{installation.InstallationCode}/missions/runs?pageSize=50",
                 TestContext.Current.CancellationToken
             );
             var missionRuns = await responseActiveMissionRuns.Content.ReadFromJsonAsync<
@@ -215,7 +217,7 @@ namespace Api.Test.Controllers
         public async Task CheckThatUnknownMissionIdReturnsNotFound()
         {
             const string MissionId = "ThisMissionDoesNotExist";
-            const string Url = "/missions/runs/" + MissionId;
+            const string Url = "/installations/InstCode/missions/runs/" + MissionId;
             var response = await Client.GetAsync(Url, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         }
@@ -224,7 +226,7 @@ namespace Api.Test.Controllers
         public async Task CheckThatDeletingMissionRunThatDoesNotExistReturnsNotFound()
         {
             const string MissionId = "ThisMissionDoesNotExist";
-            const string Url = "/missions/runs/" + MissionId;
+            const string Url = "/installations/InstCode/missions/runs/" + MissionId;
             var response = await Client.DeleteAsync(Url, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         }
@@ -275,7 +277,8 @@ namespace Api.Test.Controllers
             );
 
             // Act
-            string customMissionsUrl = $"/missions/schedule/{missionDefinition.Id}";
+            string customMissionsUrl =
+                $"/installations/{installation.InstallationCode}/missions/schedule/{missionDefinition.Id}";
             var responseMissionOne = await Client.PostAsync(
                 customMissionsUrl,
                 content,
@@ -306,7 +309,7 @@ namespace Api.Test.Controllers
         }
 
         [Fact]
-        public async Task CheckThatMissionDoesNotStartIfRobotIsNotInSameInstallationAsMission()
+        public async Task CheckThatSchedulingWithRobotFromAnotherInstallationReturnsNotFound()
         {
             // Arrange
             var installation = await DatabaseUtilities.NewInstallation();
@@ -353,14 +356,15 @@ namespace Api.Test.Controllers
                 "application/json"
             );
 
-            string scheduleUrl = $"/missions/schedule/{missionDefinition.Id}";
+            string scheduleUrl =
+                $"/installations/{installation.InstallationCode}/missions/schedule/{missionDefinition.Id}";
 
             var scheduleMissionResponse = await Client.PostAsync(
                 scheduleUrl,
                 scheduleContent,
                 TestContext.Current.CancellationToken
             );
-            Assert.Equal(HttpStatusCode.Conflict, scheduleMissionResponse.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, scheduleMissionResponse.StatusCode);
         }
 
         [Fact]
@@ -445,7 +449,8 @@ namespace Api.Test.Controllers
                 "application/json"
             );
 
-            string scheduleUrl = $"/missions/schedule/{missionDefinition.Id}";
+            string scheduleUrl =
+                $"/installations/{installation.InstallationCode}/missions/schedule/{missionDefinition.Id}";
 
             var scheduleMissionResponse = await Client.PostAsync(
                 scheduleUrl,

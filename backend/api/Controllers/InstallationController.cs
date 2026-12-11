@@ -14,10 +14,10 @@ namespace Api.Controllers
     ) : ControllerBase
     {
         /// <summary>
-        /// List all installations in the Flotilla database
+        /// List all installations the user has access to
         /// </summary>
         /// <remarks>
-        /// <para> This query gets all installations </para>
+        /// <para> This query gets all installations the user has access to </para>
         /// </remarks>
         [HttpGet]
         [Authorize(Policy = Role.Any)]
@@ -33,21 +33,26 @@ namespace Api.Controllers
         }
 
         /// <summary>
-        /// Lookup installation by specified id.
+        /// Lookup installation by specified installation code.
         /// </summary>
         [HttpGet]
         [Authorize(Policy = Role.Any)]
-        [Route("{id}")]
+        [Route("{installationCode}")]
         [ProducesResponseType(typeof(Installation), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<ActionResult<Installation>> GetInstallationById([FromRoute] string id)
+        public async Task<ActionResult<Installation>> GetInstallationByCode(
+            [FromRoute] string installationCode
+        )
         {
-            var installation = await installationService.ReadById(id, readOnly: true);
+            var installation = await installationService.ReadByInstallationCode(
+                installationCode,
+                readOnly: true
+            );
             if (installation == null)
-                return NotFound($"Could not find installation with id {id}");
+                return NotFound($"Could not find installation with code {installationCode}");
             return Ok(installation);
         }
 
@@ -87,8 +92,8 @@ namespace Api.Controllers
                 newInstallation.Id
             );
             return CreatedAtAction(
-                nameof(GetInstallationById),
-                new { id = newInstallation.Id },
+                nameof(GetInstallationByCode),
+                new { installationCode = newInstallation.InstallationCode },
                 newInstallation
             );
         }

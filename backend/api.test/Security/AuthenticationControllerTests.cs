@@ -4,6 +4,8 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
+using Api.Controllers.Models;
+using Api.Services;
 using Api.Test.Database;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
@@ -95,6 +97,104 @@ namespace Api.Test.Security
                         $"Endpoint '{route}' is not protected with [Authorize] or [AllowAnonymous]"
                     );
             }
+        }
+
+        private static readonly HashSet<(
+            string Method,
+            string Route
+        )> InstallationIndependentEndpoints =
+        [
+            ("GET", "auth/me"),
+            ("POST", "submit-feedback"),
+            ("GET", "installations"),
+        ];
+
+        private static readonly HashSet<(string Method, string Route)> LegacyPointillaEndpoints =
+        [
+            ("GET", "media-stream/{id}"),
+            ("GET", "robots/installation-code/{installationCode}"),
+            ("GET", "inspectionAreas/installation/{installationCode}"),
+            ("PATCH", "inspectionAreas/{inspectionAreaId}/area-polygon"),
+            ("GET", "exclusionAreas/installation/{installationCode}"),
+            ("PATCH", "exclusionAreas/{exclusionAreaId}/area-polygon"),
+            ("POST", "exclusionAreas"),
+            ("DELETE", "exclusionAreas/{id}"),
+            ("GET", "missions/definitions/installation/{installationCode}"),
+            ("GET", "missions/definitions/{id}"),
+            ("PATCH", "missions/definitions/{id}"),
+            ("DELETE", "missions/definitions/{id}"),
+            ("POST", "missions/definitions"),
+            ("GET", "missions/runs"),
+            ("GET", "missions/runs/{id}"),
+            ("POST", "missions/schedule/{missionDefinitionId}"),
+        ];
+
+        private IEnumerable<(
+            string Method,
+            string Route,
+            List<string?> Policies,
+            bool IsScoped
+        )> GetAuthorizedEndpoints()
+        {
+            foreach (var endpoint in DataSource.Endpoints.OfType<RouteEndpoint>())
+            {
+                var policies = endpoint
+                    .Metadata.OfType<IAuthorizeData>()
+                    .Select(a => a.Policy)
+                    .ToList();
+                if (policies.Count == 0)
+                    continue;
+
+                var route = endpoint.RoutePattern.RawText ?? string.Empty;
+                var isScoped =
+                    endpoint.RoutePattern.GetParameter(
+                        AccessRoleService.INSTALLATION_CODE_ROUTE_KEY
+                    )
+                    is not null;
+                var methods = endpoint
+                    .Metadata.OfType<HttpMethodMetadata>()
+                    .FirstOrDefault()
+                    ?.HttpMethods
+                    ?? [];
+                Assert.True(methods.Count > 0, $"Endpoint '{route}' has no HTTP method");
+
+                foreach (var method in methods)
+                    yield return (method, route, policies, isScoped);
+            }
+        }
+
+        [Fact]
+        public void EndpointsAreAdminOnlyOrScopedToOneInstallation()
+        {
+            foreach (var (method, route, policies, isScoped) in GetAuthorizedEndpoints())
+            {
+                if (policies.Contains(Role.Admin))
+                    continue;
+
+                if (isScoped)
+                {
+                    Assert.True(
+                        policies.Contains(Role.User)
+                            || (method == "GET" && policies.Contains(Role.Any)),
+                        $"Endpoint '{method} {route}' must require {Role.User}, or {Role.Any} for GET"
+                    );
+                    continue;
+                }
+
+                Assert.True(
+                    InstallationIndependentEndpoints.Contains((method, route))
+                        || LegacyPointillaEndpoints.Contains((method, route)),
+                    $"Endpoint '{method} {route}' must be admin only or have {{installationCode}} in the route"
+                );
+            }
+        }
+
+        [Fact]
+        public void LegacyPointillaEndpointsAreStillAvailable()
+        {
+            var endpoints = GetAuthorizedEndpoints().Select(e => (e.Method, e.Route)).ToHashSet();
+
+            Assert.Subset(endpoints, LegacyPointillaEndpoints);
         }
 
         [Fact]
