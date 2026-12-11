@@ -35,9 +35,6 @@ namespace Api.EventHandlers
 
         public override void Subscribe()
         {
-            _eventAggregatorSingletonService.Subscribe<RobotReadyForMissionsEventArgs>(
-                OnRobotReadyForMissions
-            );
             _eventAggregatorSingletonService.Subscribe<RobotLockdownEventArgs>(
                 OnLockdownRobotTriggered
             );
@@ -51,22 +48,6 @@ namespace Api.EventHandlers
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             await stoppingToken;
-        }
-
-        private async void OnRobotReadyForMissions(RobotReadyForMissionsEventArgs e)
-        {
-            Robot robot = e.Robot;
-            try
-            {
-                await MissionScheduling.StartNextMissionRunIfSystemIsAvailable(robot);
-            }
-            catch (MissionRunNotFoundException)
-            {
-                _logger.LogWarning(
-                    "Mission run not found for robot ID: {RobotId} when excecuting OnRobotReadyForMissions",
-                    robot.Id
-                );
-            }
         }
 
         private async void OnLockdownRobotTriggered(RobotLockdownEventArgs e)

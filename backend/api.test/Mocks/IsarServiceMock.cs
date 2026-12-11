@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Api.Database.Models;
@@ -12,6 +13,7 @@ namespace Api.Test.Mocks
     {
         public bool isStartCalled = false;
         public bool isStarted = false;
+        public Func<MissionRun, Task>? OnMissionStarted { get; set; }
 
         public async Task StartMission(Robot robot, MissionRun mission)
         {
@@ -35,6 +37,8 @@ namespace Api.Test.Mocks
 
             await Task.Run(() => Thread.Sleep(1));
             isStarted = true;
+            if (OnMissionStarted is not null)
+                await OnMissionStarted(mission);
         }
 
         public async Task ReturnHome(Robot robot)
