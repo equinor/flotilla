@@ -42,26 +42,12 @@ jobs:
           VERSION_TAG=$(sed -n "${TAG_LINE_NUMBER}p" k8s_kustomize/robotics/overlays/staging/kustomization.yaml  |  cut --delimiter=":" --fields=2 | tr -d '[:space:]')
           echo "tag=$VERSION_TAG" >> "$GITHUB_OUTPUT"
 
-  run_migrations:
-    name: Update database in Production
-    needs: [get_staging_version, trigger-github-deployment]
-    permissions:
-      contents: read
-      pull-requests: read
-      id-token: write
-    uses: equinor/armada/.github/workflows/run_dotnet_migrations.yml@main
-    with:
-      environment: Production
-      checkout_ref: ${{ needs.get_staging_version.outputs.versionTag }}
-      working_directory: backend/api
-      azure_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
   copy-images-to-robotics-prod-registry:
     name: Copy staging images to robotics prod registry
     needs: [get_staging_version, trigger-github-deployment]
     strategy:
       matrix:
-        component: ['broker', 'backend', 'frontend']
+        image: [broker, backend, frontend, migrations]
     permissions:
       contents: read
       # Declared by the shared workflow for its OIDC path; a called
@@ -71,7 +57,7 @@ jobs:
     with:
       source_registry: roboticsstagingacr.azurecr.io
       destination_registry: roboticsprodacr.azurecr.io
-      image_name: robotics/flotilla-${{ matrix.component }}
+      image_name: robotics/flotilla-${{ matrix.image }}
       tag: ${{ needs.get_staging_version.outputs.versionTag }}
       # Authenticate to both registries with a federated credential
       # instead of the registry passwords. The identity holds AcrPull
@@ -88,12 +74,16 @@ jobs:
       max-parallel: 1
       matrix:
         component: [frontend, backend, broker]
+        include:
+          - component: backend
+            paired_image_name: robotics/flotilla-migrations
     uses: equinor/armada/.github/workflows/update_kubernetes_deployment.yml@main
     with:
       environment: production
       tag: ${{ needs.get_staging_version.outputs.versionTag }}
       registry: roboticsprodacr.azurecr.io
       image_name: robotics/flotilla-${{ matrix.component }}
+      paired_image_name: ${{ matrix.paired_image_name }}
       author_name: ${{ github.actor }}
       infrastructure_repository: equinor/robotics-infrastructure
       kustomization_base_path: k8s_kustomize/robotics/overlays
