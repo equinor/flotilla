@@ -33,16 +33,32 @@ jobs:
       id-token: write
     strategy:
       matrix:
-        component: [broker, backend, frontend]
+        include:
+          - image_name: robotics/flotilla-broker
+            path_to_dockerfile: broker/Dockerfile
+            path_to_context: ./broker
+            push_to_ghcr: true
+          - image_name: robotics/flotilla-backend
+            path_to_dockerfile: backend/Dockerfile
+            path_to_context: ./backend
+            push_to_ghcr: true
+          - image_name: robotics/flotilla-frontend
+            path_to_dockerfile: frontend/Dockerfile
+            path_to_context: ./frontend
+            push_to_ghcr: true
+          - image_name: robotics/flotilla-migrations
+            path_to_dockerfile: backend/Dockerfile.migrations
+            path_to_context: ./backend
+            push_to_ghcr: false
     uses: equinor/armada/.github/workflows/build_and_publish_docker_image_to_container_registry.yml@main
     with:
       registry: roboticsdevacr.azurecr.io
-      image_name: robotics/flotilla-${{ matrix.component }}
+      image_name: ${{ matrix.image_name }}
       tag: "dev.${{ needs.get-short-sha.outputs.tag }}"
       secondary_tag: dev
-      push_to_ghcr: true
-      path_to_dockerfile: ${{ matrix.component}}/Dockerfile
-      path_to_context: ./${{ matrix.component}}
+      push_to_ghcr: ${{ matrix.push_to_ghcr }}
+      path_to_dockerfile: ${{ matrix.path_to_dockerfile }}
+      path_to_context: ${{ matrix.path_to_context }}
       # Authenticate to the registry with a federated credential instead
       # of the registry password. The environment below is what the OIDC
       # subject binds to on the Azure side.
@@ -60,11 +76,15 @@ jobs:
       max-parallel: 1
       matrix:
         component: [frontend, backend, broker]
+        include:
+          - component: backend
+            paired_image_name: robotics/flotilla-migrations
     uses: equinor/armada/.github/workflows/update_kubernetes_deployment.yml@main
     with:
       environment: development
       registry: roboticsdevacr.azurecr.io
       image_name: robotics/flotilla-${{ matrix.component }}
+      paired_image_name: ${{ matrix.paired_image_name }}
       tag: "dev.${{ needs.get-short-sha.outputs.tag }}"
       author_email: ${{ github.event.head_commit.author.email }}
       author_name: ${{ github.event.head_commit.author.name }}

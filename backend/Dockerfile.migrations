@@ -1,0 +1,18 @@
+# Build the migration runner from the same source commit as the API image.
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd
+ENV NUGET_PACKAGES=/nuget
+WORKDIR /source
+COPY api/ ./api/
+COPY migration-runner/ ./migration-runner/
+WORKDIR /source/api
+RUN dotnet restore && dotnet build --no-restore -c Release \
+    && dotnet publish ../migration-runner/migration-runner.csproj -c Release -o /runner \
+    && chmod -R a+rX /nuget /source \
+    && chown -R 1001:1001 /source/api
+
+# DesignTimeContextFactory resolves appsettings from the parent of this directory.
+# The Job uses the same app registration and database role as the Flotilla API.
+# Identity-only is baked in so the Job can never fall back to a connection string.
+ENV DOTNET_CLI_HOME=/tmp HOME=/tmp Database__RequireAppRegIdentity=true
+USER 1001
+ENTRYPOINT ["sh", "-ec", "test -n \"${AZURE_FEDERATED_TOKEN_FILE:-}\"; test -n \"${AZURE_CLIENT_ID:-}\"; export AzureAd__ClientId=\"$AZURE_CLIENT_ID\"; exec dotnet /runner/migration-runner.dll"]
