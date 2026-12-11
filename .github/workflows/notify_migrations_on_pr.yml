@@ -16,3 +16,4 @@ jobs:
     with:
       stage_one_workflow_run_id: ${{ github.event.workflow_run.id }}
       migration_docs_url: https://github.com/equinor/flotilla/tree/main/backend#database-migrations-ef-core
+      migrations_applied_message: ":rocket: No manual step is needed after merging. Migrations are applied automatically by the `flotilla-migrations` job (an Argo CD PreSync hook) before the new backend version is rolled out in each environment. If the job fails the rollout is blocked, so check the Argo CD sync result and hook logs."
