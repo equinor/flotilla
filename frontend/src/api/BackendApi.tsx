@@ -33,12 +33,6 @@ export class BackendApi {
         return content.filter((robot) => !robot.deprecated)
     }
 
-    async getRobotById(installationCode: string, robotId: string): Promise<RobotWithoutTelemetry> {
-        const path: string = `installations/${installationCode}/robots/${robotId}`
-        const result = await this.api.GET<RobotWithoutTelemetry>(path).catch(handleError('GET', path))
-        return result.content
-    }
-
     async getRobotMediaConfig(installationCode: string, robotId: string): Promise<MediaStreamConfig | null> {
         const path: string = `installations/${installationCode}/media-stream/${robotId}`
         const result = await this.api.GET<MediaStreamConfig | null>(path)
@@ -102,16 +96,6 @@ export class BackendApi {
         return { pagination: pagination, content: result.content }
     }
 
-    async getMissionDefinitionsInInspectionArea(
-        installationCode: string,
-        inspectionArea: InspectionArea
-    ): Promise<MissionDefinition[]> {
-        const path: string = `installations/${installationCode}/inspectionAreas/${inspectionArea.id}/mission-definitions`
-
-        const result = await this.api.GET<MissionDefinition[]>(path).catch(handleError('GET', path))
-        return result.content
-    }
-
     async updateMissionDefinition(
         installationCode: string,
         id: string,
@@ -121,17 +105,6 @@ export class BackendApi {
         const result = await this.api
             .PATCH<MissionDefinitionUpdateForm, MissionDefinition>(path, form)
             .catch(handleError('PATCH', path))
-        return result.content
-    }
-
-    async deleteMissionDefinition(installationCode: string, id: string) {
-        const path: string = `installations/${installationCode}/missions/definitions/${id}`
-        await this.api.DELETE(path, '').catch(handleError('DELETE', path))
-    }
-
-    async getMissionDefinitionById(installationCode: string, missionId: string): Promise<MissionDefinition> {
-        const path: string = `installations/${installationCode}/missions/definitions/${missionId}`
-        const result = await this.api.GET<MissionDefinition>(path).catch(handleError('GET', path))
         return result.content
     }
 
@@ -185,12 +158,6 @@ export class BackendApi {
     async stopMission(installationCode: string, robotId: string): Promise<void> {
         const path: string = `installations/${installationCode}/robots/${robotId}/stop`
         return this.postControlMissionRequest(path, robotId).catch(handleError('POST', path))
-    }
-
-    async getInspectionAreas(installationCode: string): Promise<InspectionArea[]> {
-        const path: string = `installations/${installationCode}/inspectionAreas`
-        const result = await this.api.GET<InspectionArea[]>(path).catch(handleError('GET', path))
-        return result.content
     }
 
     async getInspectionAreasByInstallationCode(installationCode: string): Promise<InspectionArea[]> {
@@ -291,21 +258,6 @@ export class BackendApi {
     async releaseInterventionNeeded(installationCode: string, robotId: string): Promise<void> {
         const path: string = `installations/${installationCode}/robots/${robotId}/release-intervention-needed`
         await this.api.POST(path, {}).catch(handleError('POST', path))
-    }
-
-    async getFloorMapTiles(
-        installationCode: string,
-        plantCode: string,
-        floorId: string,
-        zoomLevel: number,
-        x: number,
-        y: number
-    ): Promise<Blob> {
-        const path: string = `installations/${installationCode}/pointilla/map/tiles/${plantCode}/${floorId}/${zoomLevel}/${x}/${y}`
-        return await this.api
-            .GET_BLOB(path)
-            .then((r) => r.content)
-            .catch(handleError('GET', path))
     }
 
     async getFloorMapInfo(installationCode: string, plantCode: string, floorId: string): Promise<PointillaMapInfo> {
