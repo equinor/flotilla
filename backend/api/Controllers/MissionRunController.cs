@@ -8,19 +8,20 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("missions/runs")]
+    [Route("installations/{installationCode}/missions/runs")]
     public class MissionRunController(
         ILogger<MissionRunController> logger,
         IMissionRunService missionRunService
     ) : ControllerBase
     {
         /// <summary>
-        ///     List all mission runs in the Flotilla database
+        ///     List all mission runs in the installation
         /// </summary>
         /// <remarks>
-        ///     <para> This query gets all mission runs </para>
+        ///     <para> This query gets all mission runs in the installation </para>
         /// </remarks>
         [HttpGet("")]
+        [HttpGet("/missions/runs")]
         [Authorize(Policy = Role.Any)]
         [ProducesResponseType(typeof(IList<MissionRunResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -73,6 +74,7 @@ namespace Api.Controllers
         [HttpGet]
         [Authorize(Policy = Role.Any)]
         [Route("{id}")]
+        [Route("/missions/runs/{id}")]
         [ProducesResponseType(typeof(MissionRunResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]

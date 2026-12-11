@@ -73,9 +73,8 @@ namespace Api.Test.Controllers
             );
 
             // Act
-            const string Url = "/inspectionAreas";
             var response = await Client.PostAsync(
-                Url,
+                $"/installations/{installation.InstallationCode}/inspectionAreas",
                 content,
                 TestContext.Current.CancellationToken
             );
@@ -136,12 +135,12 @@ namespace Api.Test.Controllers
 
             // Act
             var missionResponse = await Client.PostAsync(
-                "/missions/definitions",
+                $"/installations/{installation.InstallationCode}/missions/definitions",
                 missionContent,
                 TestContext.Current.CancellationToken
             );
             var inspectionAreaMissionResponse = await Client.GetAsync(
-                $"/inspectionAreas/{inspectionArea.Id}/mission-definitions",
+                $"/installations/{installation.InstallationCode}/inspectionAreas/{inspectionArea.Id}/mission-definitions",
                 TestContext.Current.CancellationToken
             );
 
@@ -185,7 +184,7 @@ namespace Api.Test.Controllers
 
             // Act
             var response = await Client.PatchAsync(
-                $"/inspectionAreas/{inspectionArea.Id}/area-polygon",
+                $"/installations/{installation.InstallationCode}/inspectionAreas/{inspectionArea.Id}/area-polygon",
                 content,
                 TestContext.Current.CancellationToken
             );
@@ -226,7 +225,7 @@ namespace Api.Test.Controllers
 
             var content = new StringContent(jsonString, null, "application/json");
             var response = await Client.PatchAsync(
-                $"/inspectionAreas/{inspectionArea.Id}/area-polygon",
+                $"/installations/{installation.InstallationCode}/inspectionAreas/{inspectionArea.Id}/area-polygon",
                 content,
                 TestContext.Current.CancellationToken
             );
@@ -261,7 +260,7 @@ namespace Api.Test.Controllers
 
             // Act
             var missionResponse = await Client.PostAsync(
-                "/missions/definitions",
+                $"/installations/{installation.InstallationCode}/missions/definitions",
                 missionContent,
                 TestContext.Current.CancellationToken
             );

@@ -102,7 +102,7 @@ namespace Api.Test.Controllers
             _robot.RobotCapabilities = [RobotCapabilitiesEnum.stored_mission];
             await _app.Services.GetRequiredService<IRobotService>().Update(_robot);
             using var response = await _client.PostAsJsonAsync(
-                "missions/definitions",
+                $"installations/{installation.InstallationCode}/missions/definitions",
                 new CreateMissionQuery
                 {
                     Name = "Daily diagnostics",
@@ -131,7 +131,7 @@ namespace Api.Test.Controllers
         public async Task ManualRunPersistsStoredReferenceBeforeDispatch()
         {
             using var response = await _client.PostAsJsonAsync(
-                $"missions/schedule/{_definition.Id}",
+                $"installations/{_definition.InstallationCode}/missions/schedule/{_definition.Id}",
                 new ScheduleMissionQuery { RobotId = _robot.Id },
                 TestContext.Current.CancellationToken
             );
@@ -149,7 +149,7 @@ namespace Api.Test.Controllers
         public async Task RerunPreservesStoredReferenceWithNewExecutionId()
         {
             using var scheduled = await _client.PostAsJsonAsync(
-                $"missions/schedule/{_definition.Id}",
+                $"installations/{_definition.InstallationCode}/missions/schedule/{_definition.Id}",
                 new ScheduleMissionQuery { RobotId = _robot.Id },
                 TestContext.Current.CancellationToken
             );
@@ -157,7 +157,7 @@ namespace Api.Test.Controllers
             var first = Assert.Single(_requests);
             await Runs.UpdateMissionRunStatus(first, MissionStatus.Failed);
             using var response = await _client.PostAsJsonAsync(
-                $"missions/rerun/{first}",
+                $"installations/{_definition.InstallationCode}/missions/rerun/{first}",
                 new ScheduleMissionQuery { RobotId = _robot.Id },
                 TestContext.Current.CancellationToken
             );

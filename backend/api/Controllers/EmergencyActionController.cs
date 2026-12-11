@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("emergency-action")]
+    [Route("installations/{installationCode}/emergency-action")]
     public class EmergencyActionController(
         IRobotService robotService,
         EventAggregatorSingletonService eventAggregatorSingletonService,
@@ -23,7 +23,7 @@ namespace Api.Controllers
         ///     <para> The endpoint fires an event which is then processed to stop the robot and schedule the next mission </para>
         /// </remarks>
         [HttpPost]
-        [Route("{installationCode}/abort-current-missions-and-send-all-robots-to-safe-zone")]
+        [Route("abort-current-missions-and-send-all-robots-to-safe-zone")]
         [Authorize(Policy = Role.User)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -59,7 +59,7 @@ namespace Api.Controllers
         ///     docking station. Clearing the emergency state means that mission runs that may be in the robots queue will start."
         /// </summary>
         [HttpPost]
-        [Route("{installationCode}/clear-emergency-state")]
+        [Route("clear-emergency-state")]
         [Authorize(Policy = Role.User)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]

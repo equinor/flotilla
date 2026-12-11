@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("missions/definitions")]
+    [Route("installations/{installationCode}/missions/definitions")]
     public class MissionDefinitionController(
         ILogger<MissionDefinitionController> logger,
         IMissionDefinitionService missionDefinitionService,
@@ -22,7 +22,7 @@ namespace Api.Controllers
         [Authorize(Policy = Role.Any)]
         public async Task<
             ActionResult<IList<AutoScheduleOccurrenceResponse>>
-        > GetUpcomingAutoMissions([FromQuery] string installationCode)
+        > GetUpcomingAutoMissions([FromRoute] string installationCode)
         {
             return Ok(
                 await autoScheduleService.ReadUpcoming(Sanitize.SanitizeUserInput(installationCode))
@@ -30,10 +30,10 @@ namespace Api.Controllers
         }
 
         /// <summary>
-        ///     List all mission definitions in the Flotilla database
+        ///     List all mission definitions in the installation
         /// </summary>
         /// <remarks>
-        ///     <para> This query gets all mission definitions </para>
+        ///     <para> This query gets all mission definitions in the installation </para>
         /// </remarks>
         [HttpGet("")]
         [Authorize(Policy = Role.Any)]
@@ -81,6 +81,7 @@ namespace Api.Controllers
         [HttpGet]
         [Authorize(Policy = Role.Any)]
         [Route("{id}")]
+        [Route("/missions/definitions/{id}")]
         [ProducesResponseType(typeof(MissionDefinitionResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -106,7 +107,7 @@ namespace Api.Controllers
         ///     These missions are fetched based on your mission loader
         /// </remarks>
         [HttpGet]
-        [Route("installation/{installationCode}")]
+        [Route("/missions/definitions/installation/{installationCode}")]
         [Authorize(Policy = Role.Any)]
         [ProducesResponseType(typeof(IList<MissionDefinitionResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -141,7 +142,8 @@ namespace Api.Controllers
         /// <remarks>
         ///     <para> This query creates a new mission definition </para>
         /// </remarks>
-        [HttpPost]
+        [HttpPost("")]
+        [HttpPost("/missions/definitions")]
         [Authorize(Policy = Role.User)]
         [ProducesResponseType(typeof(MissionDefinition), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -223,6 +225,7 @@ namespace Api.Controllers
         [HttpPatch]
         [Authorize(Policy = Role.User)]
         [Route("{id}")]
+        [Route("/missions/definitions/{id}")]
         [ProducesResponseType(typeof(MissionDefinitionResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -365,6 +368,7 @@ namespace Api.Controllers
         [HttpDelete]
         [Authorize(Policy = Role.Admin)]
         [Route("{id}")]
+        [Route("/missions/definitions/{id}")]
         [ProducesResponseType(typeof(MissionDefinitionResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]

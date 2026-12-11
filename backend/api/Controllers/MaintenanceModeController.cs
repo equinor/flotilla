@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("robots")]
+    [Route("installations/{installationCode}/robots")]
     public class MaintenanceModeController(
         ILogger<RobotController> logger,
         IRobotService robotService,

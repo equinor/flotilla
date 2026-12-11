@@ -6,7 +6,8 @@ import { useMissionsContext } from 'contexts/MissionRunsContext'
 import { useAlertContext } from 'contexts/AlertContext'
 import { RobotWithoutTelemetry } from 'models/Robot'
 import { tokens } from '@equinor/eds-tokens'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useContext } from 'react'
+import { InstallationContext } from 'contexts/InstallationContext'
 import { Button, Dialog, Typography } from '@equinor/eds-core-react'
 import { StyledDialog } from 'components/Styles/StyledComponents'
 import { useBackendApi } from 'api/UseBackendApi'
@@ -43,15 +44,16 @@ export const RobotMissionQueueView = ({ robot }: { robot: RobotWithoutTelemetry 
         robotMissionName.includes(robot.id)
     )
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     const onDeleteMission = (mission: Mission) =>
-        backendApi.deleteMission(mission.id).catch(() => {
+        backendApi.deleteMission(installation.installationCode, mission.id).catch(() => {
             const errorMessage = TranslateText('Failed to delete mission from queue')
             setBanner(errorMessage, 'error')
         })
 
     const onDeleteAllMissions = () =>
-        backendApi.deleteAllMissions().catch(() => {
+        backendApi.deleteAllMissions(installation.installationCode).catch(() => {
             const errorMessage = TranslateText('Failed to delete all missions from queue')
             setBanner(errorMessage, 'error')
         })

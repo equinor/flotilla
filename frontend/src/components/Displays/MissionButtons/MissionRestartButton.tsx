@@ -58,7 +58,7 @@ export const MissionRestartButton = ({ mission, hasFailedTasks, smallButton }: M
 
     const startReRun = (option: ReRunOptions) => {
         backendApi
-            .reRunMission(mission.id, option === ReRunOptions.ReRunFailed)
+            .reRunMission(installation.installationCode, mission.id, option === ReRunOptions.ReRunFailed)
             .then(() => navigateToHome())
             .catch(() => {
                 const errorMessage = TranslateText('Failed to rerun mission')

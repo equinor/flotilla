@@ -7,15 +7,15 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("missions/tasks")]
+    [Route("installations/{installationCode}/missions/tasks")]
     public class MissionTaskController(IMissionTaskService missionTaskService) : ControllerBase
     {
         /// <summary>
-        ///     List all mission tasks in the Flotilla database
+        ///     List all mission tasks in the installation
         /// </summary>
         /// <remarks>
         ///     <para>
-        ///         This query gets all mission tasks, filtered to installations the user has access to.
+        ///         This query gets all mission tasks in the installation.
         ///         Results are flattened from mission runs using SelectMany.
         ///     </para>
         /// </remarks>

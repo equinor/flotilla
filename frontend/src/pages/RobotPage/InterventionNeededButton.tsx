@@ -3,7 +3,8 @@ import { RobotWithoutTelemetry } from 'models/Robot'
 import { useAlertContext } from 'contexts/AlertContext'
 import { StyledDialog } from 'components/Styles/StyledComponents'
 import styled from 'styled-components'
-import { useState } from 'react'
+import { useState, useContext } from 'react'
+import { InstallationContext } from 'contexts/InstallationContext'
 import { Button, Typography } from '@equinor/eds-core-react'
 import { tokens } from '@equinor/eds-tokens'
 import { useBackendApi } from 'api/UseBackendApi'
@@ -21,11 +22,12 @@ export const InterventionNeededButton = ({ robot }: { robot: RobotWithoutTelemet
     const [isDisabled, setIsDisabled] = useState(false)
     const [isDialogOpen, setIsDialogOpen] = useState(false)
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     const releaseInterventionNeeded = () => {
         disableButton()
 
-        backendApi.releaseInterventionNeeded(robot.id).catch(() => {
+        backendApi.releaseInterventionNeeded(installation.installationCode, robot.id).catch(() => {
             const errorMessage = TranslateText('Unable to release robot {0} from intervention mode', [robot.name ?? ''])
             setBanner(errorMessage, 'error')
         })

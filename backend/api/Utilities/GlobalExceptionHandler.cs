@@ -31,6 +31,7 @@ namespace Api.Utilities
                 ),
                 RobotNotFoundException e => (StatusCodes.Status404NotFound, e.Message),
                 InstallationNotFoundException e => (StatusCodes.Status404NotFound, e.Message),
+                UnauthorizedAccessException => (StatusCodes.Status403Forbidden, null),
                 RobotBusyException => (StatusCodes.Status409Conflict, null),
                 RobotAlreadyExistsException e => (StatusCodes.Status409Conflict, e.Message),
                 RobotNotInSameInstallationAsMissionException e => (

@@ -15,9 +15,11 @@ export const useInstallationOrUndefined = (installationCode: string): Installati
     const navigate = useNavigate()
 
     useEffect(() => {
+        let isCurrent = true
         backendApi
             .getInstallations()
             .then((installations) => {
+                if (!isCurrent) return
                 const foundInstallation = installations.find(
                     (i) => i.installationCode.toLowerCase() === installationCode.toLowerCase()
                 )
@@ -30,6 +32,9 @@ export const useInstallationOrUndefined = (installationCode: string): Installati
             .catch(() => {
                 console.error(`Failed to retrieve installations for installation code ${installationCode}`)
             })
+        return () => {
+            isCurrent = false
+        }
     }, [installationCode, backendApi])
 
     return installation

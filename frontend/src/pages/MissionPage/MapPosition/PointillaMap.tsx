@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { useMap } from 'react-leaflet'
 import { DoneCallback, TileLayerOptions, TileLayer, Coords } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { PointillaMapInfo } from 'models/PointillaMapInfo'
 import { useBackendApi } from 'api/UseBackendApi'
+import { InstallationContext } from 'contexts/InstallationContext'
 /* eslint-disable react/prop-types */
 
 interface TileLayerHeadersOptions extends TileLayerOptions {
@@ -83,6 +84,7 @@ const AuthTileLayer: React.FC<AuthTileLayerProps> = ({ mapInfo }) => {
     const map = useMap()
     const tileLayerRef = useRef<TileLayerHeaders | null>(null)
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     useEffect(() => {
         if (tileLayerRef.current) {
@@ -96,7 +98,7 @@ const AuthTileLayer: React.FC<AuthTileLayerProps> = ({ mapInfo }) => {
         ]
 
         const tileLayer = new TileLayerHeaders(
-            `pointilla/map/tiles/${mapInfo.plantCode.toUpperCase()}/${mapInfo.floorId}/{z}/{x}/{y}`,
+            `installations/${installation.installationCode}/pointilla/map/tiles/${mapInfo.plantCode.toUpperCase()}/${mapInfo.floorId}/{z}/{x}/{y}`,
             {
                 bounds: bounds,
                 minZoom: mapInfo.zoomMin,
@@ -115,7 +117,7 @@ const AuthTileLayer: React.FC<AuthTileLayerProps> = ({ mapInfo }) => {
                 tileLayerRef.current = null
             }
         }
-    }, [map, mapInfo, backendApi])
+    }, [map, mapInfo, backendApi, installation.installationCode])
     return null
 }
 

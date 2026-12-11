@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("media-stream")]
+    [Route("installations/{installationCode}/media-stream")]
     public class MediaStreamController(
         ILogger<MediaStreamController> logger,
         IIsarService isarService,
@@ -24,6 +24,7 @@ namespace Api.Controllers
         [HttpGet]
         [Authorize(Policy = Role.Any)]
         [Route("{id}")]
+        [Route("/media-stream/{id}")]
         [ProducesResponseType(typeof(MediaConfig), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

@@ -29,7 +29,8 @@ const { rooms, MockRoom, backendApi, connectRoom } = vi.hoisted(() => {
         connectRoom,
         rooms: [] as MockRoom[],
         backendApi: {
-            getRobotMediaConfig: vi.fn<(robotId: string) => Promise<MediaStreamConfig | null>>(),
+            getRobotMediaConfig:
+                vi.fn<(installationCode: string, robotId: string) => Promise<MediaStreamConfig | null>>(),
         },
     }
 })
@@ -44,6 +45,10 @@ vi.mock('livekit-client', async (importOriginal) => ({
     },
 }))
 vi.mock('api/UseBackendApi', () => ({ useBackendApi: () => backendApi }))
+vi.mock('contexts/InstallationContext', async () => {
+    const { createContext } = await import('react')
+    return { InstallationContext: createContext({ installation: { installationCode: 'test' } }) }
+})
 vi.mock('pages/MissionPage/VideoStream/VideoStreamCards', () => ({
     VideoStreamCard: () => <div data-testid="camera" />,
 }))
@@ -163,7 +168,7 @@ describe('livestream viewing and recovery', () => {
         const cached = JSON.stringify({ 'robot-1': { ...config, token: 'valid-cached-token' } })
         window.localStorage.setItem('mediaConfigs', cached)
         await mount()
-        expect(backendApi.getRobotMediaConfig).toHaveBeenCalledExactlyOnceWith('robot-1')
+        expect(backendApi.getRobotMediaConfig).toHaveBeenCalledExactlyOnceWith('test', 'robot-1')
         expect(rooms[0].connect).toHaveBeenCalledWith(config.url, 'fresh-token')
         expect(window.localStorage.getItem('mediaConfigs')).toBe(cached)
         expect(status()).toBe('Connecting')
@@ -380,13 +385,16 @@ describe('livestream viewing and recovery', () => {
     })
 
     test('switching robot releases the old room and activates only the new robot', async () => {
-        backendApi.getRobotMediaConfig.mockImplementation(async (robotId) => ({ ...config, robotId }))
+        backendApi.getRobotMediaConfig.mockImplementation(async (_installationCode, robotId) => ({
+            ...config,
+            robotId,
+        }))
         await mount()
         subscribe(rooms[0])
         await mount(<VideoStreamWindow robotId="robot-2" />)
         expect(rooms[0].disconnect).toHaveBeenCalledOnce()
         expect(cameras()).toBe(0)
-        expect(backendApi.getRobotMediaConfig).toHaveBeenLastCalledWith('robot-2')
+        expect(backendApi.getRobotMediaConfig).toHaveBeenLastCalledWith('test', 'robot-2')
         subscribe(rooms[1])
         expect(cameras()).toBe(1)
     })

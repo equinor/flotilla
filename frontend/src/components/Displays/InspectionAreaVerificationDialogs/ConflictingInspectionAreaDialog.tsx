@@ -1,7 +1,8 @@
 import { Button, Dialog, List, Typography } from '@equinor/eds-core-react'
 import { StyledDialog, VerticalContent } from './ScheduleMissionStyles'
 import { useLanguageContext } from 'contexts/LanguageContext'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useContext } from 'react'
+import { InstallationContext } from 'contexts/InstallationContext'
 import { useBackendApi } from 'api/UseBackendApi'
 
 interface ConflictingRobotInspectionAreaDialogProps {
@@ -23,10 +24,11 @@ export const ConflictingRobotInspectionAreaDialog = ({
     const { TranslateText } = useLanguageContext()
     const [robotInspectionAreaName, setRobotInspectionAreaName] = useState<string>('...')
     const backendApi = useBackendApi()
+    const { installation } = useContext(InstallationContext)
 
     useEffect(() => {
         backendApi
-            .getInspectionAreaById(robotInspectionAreaId)
+            .getInspectionAreaById(installation.installationCode, robotInspectionAreaId)
             .then((inspectionArea) => {
                 if (inspectionArea) {
                     setRobotInspectionAreaName(inspectionArea.inspectionAreaName)
@@ -36,7 +38,7 @@ export const ConflictingRobotInspectionAreaDialog = ({
                 console.error('Error fetching inspection area:', error)
                 setRobotInspectionAreaName('Unknown Inspection Area')
             })
-    }, [robotInspectionAreaId, backendApi])
+    }, [robotInspectionAreaId, backendApi, installation.installationCode])
 
     return (
         <StyledDialog open={true} onClose={closeDialog}>

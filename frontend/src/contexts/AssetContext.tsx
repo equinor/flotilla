@@ -101,7 +101,7 @@ export const AssetProvider: FC<Props> = ({ children }) => {
 
     const fetchEnabledRobots = () => {
         backendApi
-            .getEnabledRobots()
+            .getEnabledRobots(installation.installationCode)
             .then((robots) => {
                 setEnabledRobots(robots)
             })
@@ -137,11 +137,6 @@ export const AssetProvider: FC<Props> = ({ children }) => {
     }
 
     useEffect(() => {
-        // AssetProvider is not remounted when the installation changes, so a mount-only
-        // fetch leaves the previous installation's areas in state and the filter below
-        // then yields an empty list. Discard responses for an installation we have since
-        // navigated away from, so that switching twice in quick succession cannot let the
-        // first response overwrite the second.
         let isCurrent = true
         fetchInstallationInspectionAreas(() => isCurrent)
         return () => {

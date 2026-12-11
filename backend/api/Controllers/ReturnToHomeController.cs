@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers
 {
     [ApiController]
-    [Route("return-to-home")]
+    [Route("installations/{installationCode}/return-to-home")]
     public class ReturnToHomeController(
         ILogger<ReturnToHomeController> logger,
         IRobotService robotService,

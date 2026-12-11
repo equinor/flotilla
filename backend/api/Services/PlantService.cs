@@ -20,6 +20,8 @@ namespace Api.Services
             bool readOnly = true
         );
 
+        public Task<bool> ExistsInInstallation(string installationCode, string plantCode);
+
         public Task<Plant> Create(CreatePlantQuery newPlant);
 
         public Task<Plant?> Delete(string id);
@@ -69,6 +71,15 @@ namespace Api.Services
                     && a.Installation.Id.Equals(installation.Id)
                 )
                 .FirstOrDefaultAsync();
+        }
+
+        public async Task<bool> ExistsInInstallation(string installationCode, string plantCode)
+        {
+            var query = await GetPlants();
+            return await query.AnyAsync(p =>
+                p.Installation.InstallationCode.ToLower() == installationCode.ToLower()
+                && p.PlantCode.ToLower() == plantCode.ToLower()
+            );
         }
 
         public async Task<Plant> Create(CreatePlantQuery newPlantQuery)

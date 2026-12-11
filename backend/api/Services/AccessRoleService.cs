@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using Api.Database.Context;
 using Api.Services.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Services
@@ -41,11 +42,52 @@ namespace Api.Services
             return GetInstallationCodesByAccessMode(userRoles, accessMode).Count > 0;
         }
 
+        public const string INSTALLATION_CODE_ROUTE_KEY = "installationCode";
+
+        public static string? GetRouteInstallationCode(HttpContext? httpContext)
+        {
+            return httpContext?.GetRouteValue(INSTALLATION_CODE_ROUTE_KEY) as string;
+        }
+
+        public static bool HasRequestedInstallationAccess(
+            AuthorizationHandlerContext context,
+            AccessMode accessMode
+        )
+        {
+            var installationCode = GetRouteInstallationCode(context.Resource as HttpContext);
+            if (installationCode is null)
+                return HasAnyInstallationAccess(context.User, accessMode);
+
+            if (context.User.IsInRole(SUPER_ADMIN_ROLE_NAME))
+                return true;
+
+            var userRoles = context
+                .User.Claims.Where(c => c.Type == ClaimTypes.Role)
+                .Select(c => c.Value)
+                .ToList();
+
+            return GetInstallationCodesByAccessMode(userRoles, accessMode)
+                .Contains(installationCode, StringComparer.OrdinalIgnoreCase);
+        }
+
         public async Task<List<string>> GetAllowedInstallationCodes(AccessMode accessMode)
         {
-            var user = httpContextAccessor.HttpContext?.User;
+            var httpContext = httpContextAccessor.HttpContext;
+            var allowedInstallationCodes = await GetAllowedInstallationCodes(
+                httpContext?.User,
+                accessMode
+            );
 
-            return await GetAllowedInstallationCodes(user, accessMode);
+            var routeInstallationCode = GetRouteInstallationCode(httpContext);
+            if (routeInstallationCode is null)
+                return allowedInstallationCodes;
+
+            return
+            [
+                .. allowedInstallationCodes.Where(code =>
+                    code.Equals(routeInstallationCode, StringComparison.OrdinalIgnoreCase)
+                ),
+            ];
         }
 
         public async Task<List<string>> GetAllowedInstallationCodes(
