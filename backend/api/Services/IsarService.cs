@@ -74,6 +74,9 @@ namespace Api.Services
                 );
                 string errorResponse = await response.Content.ReadAsStringAsync();
                 logger.LogError("{Message}: {ErrorResponse}", message, errorResponse);
+                string? isarDetail = GetDetailFromIsarErrorResponse(errorResponse);
+                if (!string.IsNullOrWhiteSpace(isarDetail))
+                    message = $"{message}: {isarDetail}";
                 throw new MissionException(message, statusCode);
             }
             if (response.Content is null)
@@ -504,6 +507,30 @@ namespace Api.Services
             };
 
             return (description, (int)statusCode);
+        }
+
+        // ISAR (FastAPI) returns errors as {"detail": ...}; fall back to the raw body otherwise
+        private static string? GetDetailFromIsarErrorResponse(string errorResponse)
+        {
+            if (string.IsNullOrWhiteSpace(errorResponse))
+                return null;
+
+            try
+            {
+                using var document = JsonDocument.Parse(errorResponse);
+                if (
+                    document.RootElement.ValueKind == JsonValueKind.Object
+                    && document.RootElement.TryGetProperty("detail", out var detail)
+                )
+                {
+                    return detail.ValueKind == JsonValueKind.String
+                        ? detail.GetString()
+                        : detail.GetRawText();
+                }
+            }
+            catch (JsonException) { }
+
+            return errorResponse.Trim();
         }
 
         public async Task<MediaConfig?> GetMediaStreamConfig(Robot robot)

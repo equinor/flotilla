@@ -320,9 +320,9 @@ namespace Api.Services
             }
             catch (MissionException e)
             {
-                const string ErrorMessage = "Error while starting ISAR mission";
-                logger.LogError(e, "{Message}", ErrorMessage);
-                throw new IsarCommunicationException(ErrorMessage);
+                string errorMessage = $"Error while starting ISAR mission: {e.Message}";
+                logger.LogError(e, "{Message}", errorMessage);
+                throw new IsarCommunicationException(errorMessage);
             }
             catch (JsonException e)
             {

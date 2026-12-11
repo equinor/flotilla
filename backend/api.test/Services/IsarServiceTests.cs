@@ -17,7 +17,10 @@ namespace Api.Test.Services
     {
         private const string IsarUri = "http://isar.test";
 
-        private static IsarService CreateIsarService(HttpStatusCode statusCode)
+        private static IsarService CreateIsarService(
+            HttpStatusCode statusCode,
+            string? responseBody = null
+        )
         {
             var isarApi = new Mock<IDownstreamApi>();
             isarApi
@@ -29,7 +32,12 @@ namespace Api.Test.Services
                         It.IsAny<CancellationToken>()
                     )
                 )
-                .ReturnsAsync(() => new HttpResponseMessage(statusCode));
+                .ReturnsAsync(() =>
+                    new HttpResponseMessage(statusCode)
+                    {
+                        Content = new StringContent(responseBody ?? ""),
+                    }
+                );
 
             return new IsarService(isarApi.Object, NullLogger<IsarService>.Instance);
         }
@@ -54,6 +62,21 @@ namespace Api.Test.Services
             await Assert.ThrowsAsync<MissionException>(() =>
                 isarService.StartMission(CreateRobot(), new MissionRun())
             );
+        }
+
+        [Fact]
+        public async Task StartMissionIncludesIsarErrorDetailInMissionException()
+        {
+            var isarService = CreateIsarService(
+                HttpStatusCode.InternalServerError,
+                "{\"detail\": \"Robot API returned 503: localization lost\"}"
+            );
+
+            var exception = await Assert.ThrowsAsync<MissionException>(() =>
+                isarService.StartMission(CreateRobot(), new MissionRun())
+            );
+
+            Assert.Contains("Robot API returned 503: localization lost", exception.Message);
         }
 
         [Fact]

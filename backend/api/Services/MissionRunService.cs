@@ -622,7 +622,12 @@ namespace Api.Services
                 );
 
             missionRun.Status = MissionStatus.Failed;
-            missionRun.StatusReason = failureDescription;
+            // Must match the [MaxLength] of MissionRun.StatusReason, otherwise the database update fails
+            const int MaxStatusReasonLength = 450;
+            missionRun.StatusReason =
+                failureDescription.Length > MaxStatusReasonLength
+                    ? failureDescription[..(MaxStatusReasonLength - 3)] + "..."
+                    : failureDescription;
             foreach (
                 var task in missionRun.Tasks.Where(task =>
                     !task.IsCompleted && task.Status != Database.Models.TaskStatus.NotStarted
