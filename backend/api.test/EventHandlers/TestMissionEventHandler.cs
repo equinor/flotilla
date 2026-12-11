@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Api.Database.Context;
@@ -9,6 +10,7 @@ using Api.Services;
 using Api.Services.Events;
 using Api.Test.Database;
 using Api.Test.Mocks;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -333,7 +335,7 @@ namespace Api.Test.EventHandlers
         }
 
         [Fact]
-        public async Task QueuedMissionsAreNotAbortedWhenRobotReadyForMissionsHappensAtTheSameTimeAsOnIsarMissionCompleted()
+        public async Task MissionCompletionIsProcessedBeforeSchedulingNextMission()
         {
             // Arrange
             var installation = await DatabaseUtilities.NewInstallation();
@@ -342,7 +344,11 @@ namespace Api.Test.EventHandlers
                 installation.InstallationCode,
                 plant.PlantCode
             );
-            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
+            var robot = await DatabaseUtilities.NewRobot(
+                RobotStatus.Busy,
+                installation,
+                inspectionArea.Id
+            );
             var missionDefinition = await DatabaseUtilities.NewMissionDefinition(
                 id: null,
                 installationCode: installation.InstallationCode,
@@ -362,7 +368,7 @@ namespace Api.Test.EventHandlers
                 missionDefinition: missionDefinition,
                 robot: robot,
                 writeToDatabase: true,
-                missionStatus: MissionStatus.Queued
+                missionStatus: MissionStatus.Ongoing
             );
             var missionRunTwo = await DatabaseUtilities.NewMissionRun(
                 missionDefinition: missionDefinition,
@@ -371,48 +377,54 @@ namespace Api.Test.EventHandlers
                 missionStatus: MissionStatus.Queued
             );
 
-            await MissionSchedulingService.StartNextMissionRunIfSystemIsAvailable(robot);
-            Thread.Sleep(1000);
-
-            var missionRunOnePostCreation = await MissionRunService.ReadById(
-                missionRunOne.Id,
-                readOnly: true
-            );
-            Assert.NotNull(missionRunOnePostCreation);
+            var missionStarted = new TaskCompletionSource<(
+                string MissionId,
+                MissionStatus PreviousStatus
+            )>(TaskCreationOptions.RunContinuationsAsynchronously);
+            IsarService.OnMissionStarted = async mission =>
+            {
+                await using var context = CreateContext();
+                var previousStatus = await context
+                    .MissionRuns.Where(run => run.Id == missionRunOne.Id)
+                    .Select(run => run.Status)
+                    .SingleAsync();
+                missionStarted.TrySetResult((mission.Id, previousStatus));
+            };
 
             // Act
             var isarMissionMessage = new IsarMissionMessage
             {
                 RobotName = robot.Name,
                 IsarId = robot.IsarId,
-                MissionId = missionRunOnePostCreation.Id,
+                MissionId = missionRunOne.Id,
                 Status = "successful",
                 Timestamp = DateTime.UtcNow,
             };
 
             EventAggregatorSingletonService.Publish(isarMissionMessage);
-            EventAggregatorSingletonService.Publish(new RobotReadyForMissionsEventArgs(robot));
-
-            Thread.Sleep(100);
+            EventAggregatorSingletonService.Publish(
+                new IsarStatusMessage
+                {
+                    RobotName = robot.Name,
+                    IsarId = robot.IsarId,
+                    Status = RobotStatus.Available,
+                    Timestamp = DateTime.UtcNow,
+                }
+            );
 
             // Assert
-            await TestSetupHelpers.WaitFor(async () =>
-            {
-                var postTestMissionRunOne = await MissionRunService.ReadById(
-                    missionRunOne.Id,
-                    readOnly: true
-                );
-                return postTestMissionRunOne!.Status == MissionStatus.Successful;
-            });
-
-            await TestSetupHelpers.WaitFor(async () =>
-            {
-                var postTestMissionRunTwo = await MissionRunService.ReadById(
-                    missionRunTwo.Id,
-                    readOnly: true
-                );
-                return postTestMissionRunTwo!.Status == MissionStatus.Queued;
-            });
+            var started = await missionStarted.Task.WaitAsync(
+                TimeSpan.FromSeconds(10),
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(missionRunTwo.Id, started.MissionId);
+            Assert.Equal(MissionStatus.Successful, started.PreviousStatus);
+            var postTestMissionRunTwo = await MissionRunService.ReadById(
+                missionRunTwo.Id,
+                readOnly: true
+            );
+            Assert.NotNull(postTestMissionRunTwo);
+            Assert.Equal(MissionStatus.Queued, postTestMissionRunTwo.Status);
         }
 
         [Fact]
@@ -469,7 +481,6 @@ namespace Api.Test.EventHandlers
                 Timestamp = DateTime.UtcNow,
             };
             EventAggregatorSingletonService.Publish(isarStatusMessage);
-            // EventAggregatorSingletonService.Publish(new RobotReadyForMissionsEventArgs(robot)); // Should be called by isarStatusMessage
 
             // Assert
             await TestSetupHelpers.WaitFor(async () =>

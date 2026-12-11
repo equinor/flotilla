@@ -196,7 +196,7 @@ namespace Api.EventHandlers
 
             if (Robot.IsStatusThatCanReceiveMissions(isarStatus.Status))
             {
-                _eventAggregatorSingletonService.Publish(new RobotReadyForMissionsEventArgs(robot));
+                await MissionScheduling.StartNextMissionRunIfSystemIsAvailable(robot);
             }
         }
 
