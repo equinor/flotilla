@@ -49,7 +49,7 @@ Database__PostgreSqlConnectionString=...
 
 The connection string is found in the key vault in the development resource group in Azure. Remember to add your IP address to the accepted IPs for connecting to the database.
 
-Outside the test and local PostgreSQL-container paths, Staging and Production require token authentication for runtime PostgreSQL access. Synchronous token-setup failures stop startup without falling back to `Database:PostgreSqlConnectionString`; `Database:SeedExampleDataPostgres=true` is rejected before database setup because it uses that connection string. Token refresh behavior is unchanged. Development/local connection strings and password access (including pgAdmin), local example-data seeding, and the separate EF design-time/CI migration connection-string path remain supported.
+Outside the test and local PostgreSQL-container paths, Staging and Production require token authentication for runtime PostgreSQL access. Synchronous token-setup failures stop startup without falling back to `Database:PostgreSqlConnectionString`; `Database:SeedExampleDataPostgres=true` is rejected before database setup because it uses that connection string. Token refresh behavior is unchanged. Development/local connection strings and password access (including pgAdmin), local example-data seeding, and the local EF design-time connection-string path (`make migration`) remain supported.
 
 ## Database migrations (EF Core)
 
@@ -71,8 +71,15 @@ dotnet ef migrations remove
 
 ### Applying migrations
 
-- **Development**: after merging a PR that touches `backend/api/Migrations`, manually run the ["Run database migrations (Development)"](https://github.com/equinor/flotilla/actions/workflows/run_development_migrations.yml) workflow.
-- **Staging / Production**: applied automatically by the [deploy_to_staging](https://github.com/equinor/flotilla/blob/main/.github/workflows/deploy_to_staging.yml) and [promote_to_production](https://github.com/equinor/flotilla/blob/main/.github/workflows/promote_to_production.yml) workflows.
+Migrations are applied in the cluster, not from GitHub Actions. Each environment's Argo CD application runs a `flotilla-migrations` Job as a PreSync hook before rolling out the backend. The Job uses the same image tag as the backend, the backend's Workload Identity and its `FlotillaBackendAuth*` PostgreSQL role. A failed migration prevents the rollout, and syncing the same version again is safe because EF Core only applies pending migrations.
+
+The [deploy_to_development](https://github.com/equinor/flotilla/blob/main/.github/workflows/deploy_to_development.yml), [deploy_to_staging](https://github.com/equinor/flotilla/blob/main/.github/workflows/deploy_to_staging.yml) and [promote_to_production](https://github.com/equinor/flotilla/blob/main/.github/workflows/promote_to_production.yml) workflows build (or copy) the `robotics/flotilla-migrations` image from [`Dockerfile.migrations`](./Dockerfile.migrations) and update its tag together with the backend's in `robotics-infrastructure`. Check the Argo CD sync result and hook logs to confirm that migrations succeeded.
+
+The Job runs the [`migration-runner`](./migration-runner), which uses [`DesignTimeContextFactory`](./api/Database/Context/DesignTimeContextFactory.cs) with `Database:RequireAppRegIdentity=true` (set in the image). It then only authenticates with an Entra ID token and cannot fall back to a password connection string. Locally, `make migration` still resolves the connection string from the key vault.
+
+The runner logs each applied migration's ID, duration and declared schema operations to the console and, when `OpenTelemetry:OtelExporterOtlpEndpoint` is set, as OpenTelemetry logs under the `flotilla-migrations` service. Custom SQL is reported as present without inferring its effects. Failures log the migration ID and exception and fail the Job.
+
+The migration role needs database access, `CREATE` on `public`, and ownership of the migration-managed tables (including `__EFMigrationsHistory`) and sequences.
 
 ## Authentication
 
