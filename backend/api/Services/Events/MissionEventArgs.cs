@@ -2,11 +2,6 @@
 
 namespace Api.Services.Events
 {
-    public class RobotReadyForMissionsEventArgs(Robot robot) : EventArgs
-    {
-        public Robot Robot { get; } = robot;
-    }
-
     public class RobotLockdownEventArgs(Robot robot) : EventArgs
     {
         public Robot Robot { get; } = robot;

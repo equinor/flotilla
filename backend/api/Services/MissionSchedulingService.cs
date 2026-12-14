@@ -6,7 +6,7 @@ namespace Api.Services
 {
     public interface IMissionSchedulingService
     {
-        public Task StartNextMissionRunIfSystemIsAvailable(Robot robot);
+        public Task<bool> CreateAndScheduleMissionRun(Robot robot, MissionRun missionRun);
 
         public Task<MissionRun> UpdateAbortedMission(
             string robotId,
@@ -26,31 +26,15 @@ namespace Api.Services
         IExclusionAreaService exclusionAreaService
     ) : IMissionSchedulingService
     {
-        public async Task StartNextMissionRunIfSystemIsAvailable(Robot robot)
+        public async Task<bool> CreateAndScheduleMissionRun(Robot robot, MissionRun missionRun)
         {
             logger.LogInformation(
-                "Robot {robotName} has status {robotStatus} and current inspection area id {areaId}",
+                "Robot {robotName} has status {robotStatus} and current inspection area id {areaId}. Starting mission with inspection area id {missionAreaId}",
                 robot.Name,
                 robot.Status,
-                robot.CurrentInspectionAreaId
+                robot.CurrentInspectionAreaId,
+                missionRun.InspectionArea.Id
             );
-
-            MissionRun? missionRun;
-            try
-            {
-                missionRun = await missionRunService.ReadNextScheduledMissionRun(
-                    robot.Id,
-                    readOnly: true
-                );
-            }
-            catch (RobotNotFoundException)
-            {
-                logger.LogError("Robot with ID: {RobotId} was not found in the database", robot.Id);
-                return;
-            }
-
-            if (missionRun == null)
-                return;
 
             if (robot.CurrentInspectionAreaId == null)
             {
@@ -62,9 +46,9 @@ namespace Api.Services
                 signalRService.ReportGeneralFailToSignalR(
                     robot,
                     $"Robot {robot.Name} is not in an Inspection Area",
-                    "Robot is not in an Inspection Area and therefore cannot start a mission. The Mission will be added to the queue."
+                    "Robot is not in an Inspection Area and therefore cannot start a mission."
                 );
-                return;
+                return false;
             }
 
             var currentInspectionArea = await inspectionAreaService.ReadById(
@@ -79,34 +63,17 @@ namespace Api.Services
                     robot.Name,
                     robot.Id
                 );
-                return;
+                return false;
             }
 
             if (missionRun.Tasks.Count == 0 && missionRun.RobotMissionId is null)
             {
                 logger.LogError(
-                    "MissionRun {RobotName} was not started on robot {RobotId} as the mission has no tasks",
+                    "MissionRun {MissionRunId} was not started on robot {RobotId} as the mission has no tasks",
                     missionRun.Id,
                     robot.Id
                 );
-                try
-                {
-                    await AbortMissionRun(
-                        missionRun,
-                        $"Mission run {missionRun.Id} aborted: Mission has no tasks"
-                    );
-                }
-                catch (RobotNotFoundException)
-                {
-                    logger.LogError(
-                        "Failed to abort scheduled mission {missionRun.Id} for robot {RobotName} with Id {RobotId}",
-                        missionRun.Id,
-                        robot.Name,
-                        robot.Id
-                    );
-                }
-                await StartNextMissionRunIfSystemIsAvailable(robot);
-                return;
+                return false;
             }
 
             missionRun.Tasks = await exclusionAreaService.FilterOutExcludedMissionTasks(
@@ -117,35 +84,12 @@ namespace Api.Services
             if (missionRun.Tasks.Count == 0 && missionRun.RobotMissionId is null)
             {
                 logger.LogWarning(
-                    "MissionRun {RobotName} was not started on robot {RobotId} as all its tasks are in exclusion areas",
+                    "MissionRun {MissionRunId} was not started on robot {RobotId} as all its tasks are in exclusion areas",
                     missionRun.Id,
                     robot.Id
                 );
-                try
-                {
-                    await AbortMissionRun(
-                        missionRun,
-                        $"Mission run {missionRun.Id} aborted: All tasks are in exclusion areas"
-                    );
-                }
-                catch (RobotNotFoundException)
-                {
-                    logger.LogError(
-                        "Failed to abort scheduled mission {missionRun.Id} for robot {RobotName} with Id {RobotId}",
-                        missionRun.Id,
-                        robot.Name,
-                        robot.Id
-                    );
-                }
-                await StartNextMissionRunIfSystemIsAvailable(robot);
-                return;
+                return false;
             }
-
-            await missionRunService.UpdateMissionRunProperty(
-                missionRun.Id,
-                "Tasks",
-                missionRun.Tasks
-            );
 
             if (
                 !missionRun.InspectionArea.Id.Equals(
@@ -155,51 +99,59 @@ namespace Api.Services
             )
             {
                 logger.LogError(
-                    "Robot {RobotNAme} with Id {RobotId} is not on the same inspection area as the mission run with Id {MissionRunId}. Aborting this mission run",
+                    "Robot {RobotName} with Id {RobotId} is not on the same inspection area as the mission run with Id {MissionRunId}",
                     robot.Name,
                     robot.Id,
                     missionRun.Id
                 );
-                try
-                {
-                    await AbortMissionRun(
-                        missionRun,
-                        $"Mission run {missionRun.Id} aborted: Robot {robot.Name} is on inspection area {currentInspectionArea.Name} "
-                            + $"and mission run is on inspection area {missionRun.InspectionArea.Name}"
-                    );
-                }
-                catch (RobotNotFoundException)
-                {
-                    logger.LogError(
-                        "Failed to abort scheduled mission {missionRun.Id} for robot {RobotName} with Id {RobotId}",
-                        missionRun.Id,
-                        robot.Name,
-                        robot.Id
-                    );
-                }
+                return false;
+            }
 
-                await StartNextMissionRunIfSystemIsAvailable(robot);
-                return;
+            if (missionRun.IncludesUnsupportedInspectionType())
+            {
+                logger.LogError(
+                    "Robot {RobotName} with Id {RobotId} cannot start mission with Id {MissionRunId} as it requires unsupported inspection types",
+                    robot.Name,
+                    robot.Id,
+                    missionRun.Id
+                );
+                return false;
+            }
+            if (
+                missionRun.RobotMissionId is not null
+                && robot.RobotCapabilities?.Contains(RobotCapabilitiesEnum.stored_mission) != true
+            )
+            {
+                logger.LogError(
+                    "Robot {RobotName} with Id {RobotId} cannot start stored mission with Id {MissionRunId} as it lacks the required capability",
+                    robot.Name,
+                    robot.Id,
+                    missionRun.Id
+                );
+                return false;
             }
 
             try
             {
-                if (
-                    missionRun.RobotMissionId is not null
-                    && robot.RobotCapabilities?.Contains(RobotCapabilitiesEnum.stored_mission)
-                        != true
-                )
-                    throw new MissionException("Robot no longer supports robot-stored missions.");
-
-                await StartMissionRun(missionRun, robot);
+                await missionRunService.Create(missionRun);
             }
             catch (Exception ex)
-                when (ex
-                        is MissionException
-                            or RobotNotFoundException
-                            or MissionRunNotFoundException
-                            or IsarCommunicationException
-                )
+            {
+                logger.LogError(
+                    ex,
+                    "Failed to create mission run {MissionRunId}. {ErrorMessage}",
+                    missionRun.Id,
+                    ex.Message
+                );
+                return false;
+            }
+
+            try
+            {
+                await StartMissionRun(missionRun, robot);
+                return true;
+            }
+            catch (Exception ex)
             {
                 logger.LogError(
                     ex,
@@ -207,22 +159,9 @@ namespace Api.Services
                     missionRun.Id,
                     ex.Message
                 );
-                try
-                {
-                    await missionRunService.SetMissionRunToFailed(
-                        missionRun.Id,
-                        $"Mission run '{missionRun.Id}' was not started successfully. '{ex.Message}'"
-                    );
-                }
-                catch (MissionRunNotFoundException)
-                {
-                    logger.LogError(
-                        "Mission '{MissionId}' could not be set to failed as it no longer exists",
-                        robot.CurrentMissionId
-                    );
-                }
+                await missionRunService.Delete(missionRun.Id);
+                return false;
             }
-            catch (RobotBusyException) { }
         }
 
         public async Task<MissionRun> UpdateAbortedMission(
@@ -309,7 +248,7 @@ namespace Api.Services
 
             try
             {
-                await isarService.StartMission(robot, queuedMissionRun);
+                await isarService.ScheduleMission(robot, queuedMissionRun);
             }
             catch (HttpRequestException e)
             {

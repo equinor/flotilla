@@ -47,7 +47,7 @@ namespace Api.Test.Controllers
             var installation = await DatabaseUtilities.NewInstallation();
 
             _ = await DatabaseUtilities.NewRobot(RobotStatus.Busy, installation);
-            _ = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
+            _ = await DatabaseUtilities.NewRobot(RobotStatus.Home, installation);
             _ = await DatabaseUtilities.NewRobot(RobotStatus.Offline, installation);
 
             // Act
@@ -76,7 +76,7 @@ namespace Api.Test.Controllers
         {
             // Arrange
             var installation = await DatabaseUtilities.NewInstallation();
-            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
+            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Home, installation);
 
             // Act
             var robotResponse = await Client.GetAsync(

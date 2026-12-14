@@ -48,8 +48,8 @@ namespace Api.Test.Services
         public async Task CheckThatReadAllRobotsReturnsCorrectNumberOfRobots()
         {
             var installation = await DatabaseUtilities.NewInstallation();
-            _ = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
-            _ = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
+            _ = await DatabaseUtilities.NewRobot(RobotStatus.Home, installation);
+            _ = await DatabaseUtilities.NewRobot(RobotStatus.Home, installation);
             var robots = await RobotService.ReadAll();
 
             Assert.Equal(2, robots.Count());
@@ -59,7 +59,7 @@ namespace Api.Test.Services
         public async Task CheckThatReadByIdReturnsCorrectRobot()
         {
             var installation = await DatabaseUtilities.NewInstallation();
-            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
+            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Home, installation);
 
             var robotById = await RobotService.ReadById(robot.Id, readOnly: true);
 
@@ -81,7 +81,7 @@ namespace Api.Test.Services
         public async Task ReadByIdSeparatesAccessFromTracking(bool readOnly, bool canWrite)
         {
             var installation = await DatabaseUtilities.NewInstallation("BBB");
-            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
+            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Home, installation);
             var roles = new Mock<IAccessRoleService>(MockBehavior.Strict);
             roles.Setup(s => s.GetAllowedInstallationCodes(AccessMode.Read)).ReturnsAsync(["BBB"]);
             roles
@@ -114,7 +114,7 @@ namespace Api.Test.Services
             var robotsBefore = await RobotService.ReadAll(readOnly: true);
             int nRobotsBefore = robotsBefore.Count();
 
-            _ = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
+            _ = await DatabaseUtilities.NewRobot(RobotStatus.Home, installation);
 
             var robotsAfter = await RobotService.ReadAll(readOnly: true);
             int nRobotsAfter = robotsAfter.Count();
@@ -126,7 +126,7 @@ namespace Api.Test.Services
         public async Task CreatingRobotWithExistingIsarIdThrows()
         {
             var installation = await DatabaseUtilities.NewInstallation();
-            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
+            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Home, installation);
 
             await Assert.ThrowsAsync<RobotAlreadyExistsException>(() =>
                 RobotService.CreateFromQuery(

@@ -33,7 +33,6 @@ export const shouldDisplayRobotPressure = (type: RobotType): boolean =>
     type !== RobotType.AnymalD && type !== RobotType.AnymalX
 
 export enum RobotStatus {
-    Available = 'Available',
     Busy = 'Busy',
     Offline = 'Offline',
     BlockedProtectiveStop = 'BlockedProtectiveStop',
@@ -84,7 +83,7 @@ export const robotTelemetryPropsList = ['batteryLevel', 'batteryState', 'pressur
 export const placeholderRobot: RobotWithoutTelemetry = {
     id: 'placeholderRobotId',
     currentInstallation: placeholderInstallation,
-    status: RobotStatus.Available,
+    status: RobotStatus.Busy,
     deprecated: false,
     type: RobotType.Robot,
 }

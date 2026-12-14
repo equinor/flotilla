@@ -143,7 +143,7 @@ namespace Api.Test.MQTT
             {
                 RobotName = robot.Name,
                 IsarId = robot.IsarId,
-                Status = RobotStatus.Available,
+                Status = RobotStatus.Home,
                 Timestamp = DateTime.UtcNow,
             };
             var messageString = JsonSerializer.Serialize(message);
@@ -155,7 +155,7 @@ namespace Api.Test.MQTT
             await TestSetupHelpers.WaitFor(async () =>
             {
                 latestRobot = await RobotService.ReadById(robot.Id);
-                return latestRobot!.Status == RobotStatus.Available;
+                return latestRobot!.Status == RobotStatus.Home;
             });
         }
 
@@ -169,7 +169,7 @@ namespace Api.Test.MQTT
                 plant.PlantCode
             );
             var robot = await DatabaseUtilities.NewRobot(
-                RobotStatus.Available,
+                RobotStatus.Home,
                 installation,
                 inspectionArea.Id
             );

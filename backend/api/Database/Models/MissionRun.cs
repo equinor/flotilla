@@ -117,6 +117,20 @@ namespace Api.Database.Models
             };
         }
 
+        public bool IncludesUnsupportedInspectionType()
+        {
+            if (this.RobotMissionId is not null)
+                return this.Robot.RobotCapabilities?.Contains(RobotCapabilitiesEnum.stored_mission)
+                    != true;
+
+            if (this.Robot.RobotCapabilities == null)
+                return false;
+
+            return this.Tasks.Any(task =>
+                !task.IsSupportedSensorType(this.Robot.RobotCapabilities)
+            );
+        }
+
         public void SetEstimatedTaskDuration()
         {
             if (Robot.AverageDurationPerTag is not null)

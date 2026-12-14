@@ -42,7 +42,7 @@ namespace Api.Test.Services
             var isarService = CreateIsarService(HttpStatusCode.Conflict);
 
             await Assert.ThrowsAsync<RobotBusyException>(() =>
-                isarService.StartMission(CreateRobot(), new MissionRun())
+                isarService.ScheduleMission(CreateRobot(), new MissionRun())
             );
         }
 
@@ -52,7 +52,7 @@ namespace Api.Test.Services
             var isarService = CreateIsarService(HttpStatusCode.InternalServerError);
 
             await Assert.ThrowsAsync<MissionException>(() =>
-                isarService.StartMission(CreateRobot(), new MissionRun())
+                isarService.ScheduleMission(CreateRobot(), new MissionRun())
             );
         }
 

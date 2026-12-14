@@ -90,7 +90,7 @@ namespace Api.Test.EventHandlers
                 plant.PlantCode
             );
             var robot = await DatabaseUtilities.NewRobot(
-                RobotStatus.Available,
+                RobotStatus.Home,
                 installation,
                 inspectionArea.Id
             );
@@ -117,17 +117,15 @@ namespace Api.Test.EventHandlers
             );
 
             // Act
-            await MissionRunService.Create(missionRun);
-            await MissionSchedulingService.StartNextMissionRunIfSystemIsAvailable(robot);
+            await MissionSchedulingService.CreateAndScheduleMissionRun(robot, missionRun);
             Thread.Sleep(1000);
 
             // Assert
-            Assert.True(IsarService.isStartCalled);
-            Assert.True(IsarService.isStarted);
+            Assert.True(IsarService.isScheduleCalled);
         }
 
         [Fact]
-        public async Task SecondScheduledMissionQueuedIfRobotIsBusy()
+        public async Task SecondScheduledMissionQueued()
         {
             // Arrange
             var installation = await DatabaseUtilities.NewInstallation();
@@ -162,8 +160,7 @@ namespace Api.Test.EventHandlers
                 writeToDatabase: false,
                 missionStatus: MissionStatus.Ongoing
             );
-            await MissionRunService.Create(missionRunOne);
-            await MissionSchedulingService.StartNextMissionRunIfSystemIsAvailable(robot);
+            await MissionSchedulingService.CreateAndScheduleMissionRun(robot, missionRunOne);
 
             // Act
             var missionRunTwo = await DatabaseUtilities.NewMissionRun(
@@ -172,16 +169,14 @@ namespace Api.Test.EventHandlers
                 writeToDatabase: false,
                 missionStatus: MissionStatus.Queued
             );
-            await MissionRunService.Create(missionRunTwo);
-            await MissionSchedulingService.StartNextMissionRunIfSystemIsAvailable(robot);
+            await MissionSchedulingService.CreateAndScheduleMissionRun(robot, missionRunTwo);
 
             // Assert
             await TestSetupHelpers.WaitFor(async () =>
             {
-                return IsarService.isStartCalled;
+                return IsarService.isScheduleCalled;
             });
             Thread.Sleep(100);
-            Assert.False(IsarService.isStarted);
             var postTestMissionRunTwo = await MissionRunService.ReadById(
                 missionRunTwo.Id,
                 readOnly: true
@@ -226,15 +221,14 @@ namespace Api.Test.EventHandlers
                 missionStatus: MissionStatus.Queued
             );
 
-            await MissionRunService.Create(missionRun);
-            await MissionSchedulingService.StartNextMissionRunIfSystemIsAvailable(robot);
+            await MissionSchedulingService.CreateAndScheduleMissionRun(robot, missionRun);
             Thread.Sleep(100);
 
             var isarStatusMessage = new IsarStatusMessage
             {
                 RobotName = robot.Name,
                 IsarId = robot.IsarId,
-                Status = RobotStatus.Available,
+                Status = RobotStatus.Home,
                 Timestamp = DateTime.UtcNow,
             };
 
@@ -262,12 +256,12 @@ namespace Api.Test.EventHandlers
                 plant.PlantCode
             );
             var robotOne = await DatabaseUtilities.NewRobot(
-                RobotStatus.Available,
+                RobotStatus.Home,
                 installation,
                 inspectionArea.Id
             );
             var robotTwo = await DatabaseUtilities.NewRobot(
-                RobotStatus.Available,
+                RobotStatus.Home,
                 installation,
                 inspectionArea.Id
             );
@@ -300,9 +294,9 @@ namespace Api.Test.EventHandlers
             );
 
             // Act (Ensure first mission is started)
-            await MissionRunService.Create(missionRunOne);
-            await MissionSchedulingService.StartNextMissionRunIfSystemIsAvailable(
-                missionRunOne.Robot
+            await MissionSchedulingService.CreateAndScheduleMissionRun(
+                missionRunOne.Robot,
+                missionRunOne
             );
             Thread.Sleep(1000);
 
@@ -316,9 +310,9 @@ namespace Api.Test.EventHandlers
             Assert.Equal(MissionStatus.Queued, postStartMissionRunOne.Status);
 
             // Act (Ensure second mission is started for second robot)
-            await MissionRunService.Create(missionRunTwo);
-            await MissionSchedulingService.StartNextMissionRunIfSystemIsAvailable(
-                missionRunTwo.Robot
+            await MissionSchedulingService.CreateAndScheduleMissionRun(
+                missionRunTwo.Robot,
+                missionRunTwo
             );
             Thread.Sleep(1000);
 
@@ -330,154 +324,6 @@ namespace Api.Test.EventHandlers
             Assert.NotNull(postStartMissionRunTwo);
             // Status is queued until we get a new status on MQTT
             Assert.Equal(MissionStatus.Queued, postStartMissionRunTwo.Status);
-        }
-
-        [Fact]
-        public async Task QueuedMissionsAreNotAbortedWhenRobotReadyForMissionsHappensAtTheSameTimeAsOnIsarMissionCompleted()
-        {
-            // Arrange
-            var installation = await DatabaseUtilities.NewInstallation();
-            var plant = await DatabaseUtilities.NewPlant(installation.InstallationCode);
-            var inspectionArea = await DatabaseUtilities.NewInspectionArea(
-                installation.InstallationCode,
-                plant.PlantCode
-            );
-            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
-            var missionDefinition = await DatabaseUtilities.NewMissionDefinition(
-                id: null,
-                installationCode: installation.InstallationCode,
-                inspectionArea: inspectionArea,
-                tasks:
-                [
-                    new()
-                    {
-                        RobotPose = new Pose { },
-                        SensorType = SensorType.Image,
-                    },
-                ],
-                lastSuccessfulRun: null,
-                writeToDatabase: false
-            );
-            var missionRunOne = await DatabaseUtilities.NewMissionRun(
-                missionDefinition: missionDefinition,
-                robot: robot,
-                writeToDatabase: true,
-                missionStatus: MissionStatus.Queued
-            );
-            var missionRunTwo = await DatabaseUtilities.NewMissionRun(
-                missionDefinition: missionDefinition,
-                robot: robot,
-                writeToDatabase: true,
-                missionStatus: MissionStatus.Queued
-            );
-
-            await MissionSchedulingService.StartNextMissionRunIfSystemIsAvailable(robot);
-            Thread.Sleep(1000);
-
-            var missionRunOnePostCreation = await MissionRunService.ReadById(
-                missionRunOne.Id,
-                readOnly: true
-            );
-            Assert.NotNull(missionRunOnePostCreation);
-
-            // Act
-            var isarMissionMessage = new IsarMissionMessage
-            {
-                RobotName = robot.Name,
-                IsarId = robot.IsarId,
-                MissionId = missionRunOnePostCreation.Id,
-                Status = "successful",
-                Timestamp = DateTime.UtcNow,
-            };
-
-            EventAggregatorSingletonService.Publish(isarMissionMessage);
-            EventAggregatorSingletonService.Publish(new RobotReadyForMissionsEventArgs(robot));
-
-            Thread.Sleep(100);
-
-            // Assert
-            await TestSetupHelpers.WaitFor(async () =>
-            {
-                var postTestMissionRunOne = await MissionRunService.ReadById(
-                    missionRunOne.Id,
-                    readOnly: true
-                );
-                return postTestMissionRunOne!.Status == MissionStatus.Successful;
-            });
-
-            await TestSetupHelpers.WaitFor(async () =>
-            {
-                var postTestMissionRunTwo = await MissionRunService.ReadById(
-                    missionRunTwo.Id,
-                    readOnly: true
-                );
-                return postTestMissionRunTwo!.Status == MissionStatus.Queued;
-            });
-        }
-
-        [Fact]
-        public async Task IsarStatusTriggersNextMissionEvenIfOtherMissionIsOngoing()
-        {
-            // Arrange
-            var installation = await DatabaseUtilities.NewInstallation();
-            var plant = await DatabaseUtilities.NewPlant(installation.InstallationCode);
-            var inspectionArea = await DatabaseUtilities.NewInspectionArea(
-                installation.InstallationCode,
-                plant.PlantCode
-            );
-            var robot = await DatabaseUtilities.NewRobot(
-                RobotStatus.Busy,
-                installation,
-                inspectionArea.Id
-            );
-            var missionDefinition = await DatabaseUtilities.NewMissionDefinition(
-                id: null,
-                installationCode: installation.InstallationCode,
-                inspectionArea: inspectionArea,
-                tasks:
-                [
-                    new()
-                    {
-                        RobotPose = new Pose { },
-                        SensorType = SensorType.Image,
-                    },
-                ],
-                lastSuccessfulRun: null,
-                writeToDatabase: false
-            );
-            var missionRunOne = await DatabaseUtilities.NewMissionRun(
-                missionDefinition: missionDefinition,
-                robot: robot,
-                writeToDatabase: true,
-                missionStatus: MissionStatus.Ongoing
-            );
-            var missionRunTwo = await DatabaseUtilities.NewMissionRun(
-                missionDefinition: missionDefinition,
-                robot: robot,
-                writeToDatabase: true,
-                missionStatus: MissionStatus.Queued
-            );
-            Assert.False(IsarService.isStartCalled);
-            Assert.False(IsarService.isStarted);
-
-            // Act
-            var isarStatusMessage = new IsarStatusMessage
-            {
-                RobotName = robot.Name,
-                IsarId = robot.IsarId,
-                Status = RobotStatus.Available,
-                Timestamp = DateTime.UtcNow,
-            };
-            EventAggregatorSingletonService.Publish(isarStatusMessage);
-            // EventAggregatorSingletonService.Publish(new RobotReadyForMissionsEventArgs(robot)); // Should be called by isarStatusMessage
-
-            // Assert
-            await TestSetupHelpers.WaitFor(async () =>
-            {
-                return IsarService.isStarted;
-            });
-            Assert.True(IsarService.isStartCalled);
-            Assert.True(IsarService.isStarted);
         }
 
         [Theory]

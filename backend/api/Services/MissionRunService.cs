@@ -30,10 +30,6 @@ namespace Api.Services
             bool includeDeprecated = false
         );
 
-        public Task<IList<MissionRun>> ReadMissionRunQueue(string robotId, bool readOnly = true);
-
-        public Task<MissionRun?> ReadNextScheduledMissionRun(string robotId, bool readOnly = true);
-
         public Task<MissionRun> UpdateMissionRunStatus(
             string missionId,
             MissionStatus missionStatus,
@@ -48,13 +44,6 @@ namespace Api.Services
             object? value,
             bool includeDeprecated = false
         );
-
-        public Task<MissionRun> SetMissionRunToFailed(
-            string missionRunId,
-            string failureDescription
-        );
-
-        public Task<MissionRun> SetMissionRunToCancelled(string robotId);
 
         public Task UpdateCurrentRobotMissionToFailed(string robotId);
 
@@ -85,24 +74,6 @@ namespace Api.Services
         public async Task<MissionRun> Create(MissionRun missionRun)
         {
             missionRun.Id ??= Guid.NewGuid().ToString(); // Useful for signalR messages
-
-            if (
-                missionRun.RobotMissionId is not null
-                && (
-                    string.IsNullOrWhiteSpace(missionRun.RobotMissionId)
-                    || missionRun.Tasks.Count != 0
-                )
-            )
-                throw new ArgumentException(
-                    "A robot-stored mission requires a robotMissionId and no inspection tasks."
-                );
-
-            if (IncludesUnsupportedInspectionType(missionRun))
-            {
-                throw new UnsupportedRobotCapabilityException(
-                    $"Mission {missionRun.Name} requires capabilities not supported by robot: {missionRun.Robot.Name}."
-                );
-            }
 
             context.Entry(missionRun.InspectionArea).State = EntityState.Unchanged;
             if (missionRun.Robot is not null)
@@ -178,48 +149,6 @@ namespace Api.Services
             return await query
                 .Where((m) => m.Tasks.Any((t) => t.Id == taskId))
                 .FirstOrDefaultAsync();
-        }
-
-        public async Task<IList<MissionRun>> ReadMissionRunQueue(
-            string robotId,
-            bool readOnly = true
-        )
-        {
-            var query = await GetMissionRunsWithSubModels(readOnly: readOnly);
-            return await query
-                .Where(missionRun =>
-                    missionRun.Robot.Id == robotId && missionRun.Status == MissionStatus.Queued
-                )
-                .OrderBy(missionRun => missionRun.CreationTime)
-                .ToListAsync();
-        }
-
-        public async Task<MissionRun?> ReadNextScheduledMissionRun(
-            string robotId,
-            bool readOnly = true
-        )
-        {
-            var query = await GetMissionRunsWithSubModels(readOnly: readOnly);
-            return await query
-                .OrderBy(missionRun => missionRun.CreationTime)
-                .FirstOrDefaultAsync(missionRun =>
-                    missionRun.Robot.Id == robotId && missionRun.Status == MissionStatus.Queued
-                );
-        }
-
-        private bool IncludesUnsupportedInspectionType(MissionRun missionRun)
-        {
-            if (missionRun.RobotMissionId is not null)
-                return missionRun.Robot.RobotCapabilities?.Contains(
-                        RobotCapabilitiesEnum.stored_mission
-                    ) != true;
-
-            if (missionRun.Robot.RobotCapabilities == null)
-                return false;
-
-            return missionRun.Tasks.Any(task =>
-                !task.IsSupportedSensorType(missionRun.Robot.RobotCapabilities)
-            );
         }
 
         public async Task Update(MissionRun missionRun)
@@ -611,7 +540,7 @@ namespace Api.Services
             }
         }
 
-        public async Task<MissionRun> SetMissionRunToFailed(
+        private async Task<MissionRun> SetMissionRunToFailed(
             string missionRunId,
             string failureDescription
         )
@@ -637,19 +566,6 @@ namespace Api.Services
                 missionRun.InspectionArea.Installation,
                 new MissionRunResponse(missionRun)
             );
-
-            await Update(missionRun);
-            return missionRun;
-        }
-
-        public async Task<MissionRun> SetMissionRunToCancelled(string missionRunId)
-        {
-            var missionRun = await ReadById(missionRunId, readOnly: true)
-                ?? throw new MissionRunNotFoundException(
-                    $"Could not find mission run with ID {missionRunId}"
-                );
-
-            missionRun.Status = MissionStatus.Cancelled;
 
             await Update(missionRun);
             return missionRun;

@@ -2,7 +2,7 @@ import { Autocomplete, Typography, Icon } from '@equinor/eds-core-react'
 import styled from 'styled-components'
 import { useLanguageContext } from 'contexts/LanguageContext'
 import { useState } from 'react'
-import { RobotWithoutTelemetry, RobotStatus } from 'models/Robot'
+import { RobotWithoutTelemetry } from 'models/Robot'
 import { MissionDefinition } from 'models/MissionDefinition'
 import { Icons } from 'utils/icons'
 import { useAssetContext } from 'contexts/AssetContext'
@@ -60,20 +60,12 @@ export const ScheduleMissionDialog = (props: IProps) => {
     const [verificationDialogType, setVerificationDialogType] = useState<InspectionAreaDialogType | null>(null)
     const [missionsToSchedule, setMissionsToSchedule] = useState<MissionDefinition[]>()
     const backendApi = useBackendApi()
-    const filteredRobots = enabledRobots.filter(
-        (r) =>
-            r.status === RobotStatus.Available ||
-            r.status === RobotStatus.Home ||
-            r.status === RobotStatus.ReturningHome ||
-            r.status === RobotStatus.Busy ||
-            r.status === RobotStatus.Recharging
-    )
     const [selectedRobot, setSelectedRobot] = useState<RobotWithoutTelemetry | undefined>(
-        filteredRobots.length === 1 ? filteredRobots[0] : undefined
+        enabledRobots.length === 1 ? enabledRobots[0] : undefined
     )
 
     const onSelectedRobot = (selectedRobot: RobotWithoutTelemetry) => {
-        if (filteredRobots) setSelectedRobot(selectedRobot)
+        if (enabledRobots) setSelectedRobot(selectedRobot)
     }
 
     const onScheduleButtonPress = (missions: MissionDefinition[]) => () => {
@@ -147,7 +139,7 @@ export const ScheduleMissionDialog = (props: IProps) => {
                                 initialSelectedOptions={selectedRobot ? [selectedRobot] : []}
                                 dropdownHeight={200}
                                 optionLabel={(r) => r.name + ' (' + r.type + ')'}
-                                options={filteredRobots}
+                                options={enabledRobots}
                                 label={TranslateText('Select robot')}
                                 onOptionsChange={(changes) => onSelectedRobot(changes.selectedItems[0])}
                                 autoWidth={true}

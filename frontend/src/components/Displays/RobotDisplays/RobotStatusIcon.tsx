@@ -34,8 +34,7 @@ export const RobotStatusChip = ({ status, itemSize }: StatusProps) => {
     let statusIcon: Icons
     switch (status) {
         case RobotStatus.Home:
-        case RobotStatus.ReturningHome:
-        case RobotStatus.Available: {
+        case RobotStatus.ReturningHome: {
             statusIcon = Icons.Successful
             iconColor = tokens.colors.interactive.success__resting.hex
             break
