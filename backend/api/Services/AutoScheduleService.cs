@@ -21,7 +21,6 @@ namespace Api.Services
         ILogger<AutoScheduleService> logger,
         IMissionDefinitionService missionDefinitionService,
         IRobotService robotService,
-        IMissionRunService missionRunService,
         IMissionSchedulingService missionSchedulingService,
         ISignalRService signalRService,
         IAccessRoleService accessRoleService,
@@ -273,18 +272,20 @@ namespace Api.Services
         public async Task DispatchOccurrence(string missionDefinitionId, DateTimeOffset scheduledAt)
         {
             scheduledAt = TimeZoneUtilities.ToPostgresPrecision(scheduledAt);
-            var robot = await context
+            var (robot, missionRun) = await context
                 .Database.CreateExecutionStrategy()
                 .ExecuteAsync(async () =>
                 {
                     context.ChangeTracker.Clear();
-                    return await CreateDueMissionRunIfNotQueued(missionDefinitionId, scheduledAt);
+                    return await CreateDueMissionRun(missionDefinitionId, scheduledAt);
                 });
-            if (robot != null)
-                await missionSchedulingService.StartNextMissionRunIfSystemIsAvailable(robot);
+            if (robot != null && missionRun != null)
+            {
+                await missionSchedulingService.CreateAndScheduleMissionRun(robot, missionRun);
+            }
         }
 
-        private async Task<Robot?> CreateDueMissionRunIfNotQueued(
+        private async Task<(Robot?, MissionRun?)> CreateDueMissionRun(
             string missionDefinitionId,
             DateTimeOffset scheduledAt
         )
@@ -310,14 +311,14 @@ namespace Api.Services
                 logger.LogInformation(
                     "Ignoring unavailable, stale or not-yet-due auto schedule job"
                 );
-                return null;
+                return (null, null);
             }
             if (
                 await context.AutoScheduleSkips.AnyAsync(s =>
                     s.MissionDefinition.Id == missionDefinitionId && s.ScheduledAt == scheduledAt
                 )
             )
-                return null;
+                return (null, null);
 
             var robots = await robotService.ReadRobotsForInstallation(definition.InstallationCode);
             var robot = robots.FirstOrDefault(r =>
@@ -336,16 +337,9 @@ namespace Api.Services
                     "No compatible robot available for the auto scheduled mission.",
                     definition.InstallationCode
                 );
-                return null;
+                return (null, null);
             }
-            var queued = await missionRunService.ReadMissionRunQueue(robot.Id);
-            if (queued.Any(r => r.MissionId == definition.Id))
-            {
-                logger.LogInformation("Auto scheduled mission is already queued");
-                return robot;
-            }
-            await missionRunService.Create(CreateScheduledMissionRun(definition, robot, now));
-            return robot;
+            return (robot, CreateScheduledMissionRun(definition, robot, now));
         }
 
         private static MissionRun CreateScheduledMissionRun(
@@ -356,6 +350,7 @@ namespace Api.Services
         {
             var run = new MissionRun
             {
+                Id = Guid.NewGuid().ToString(),
                 MissionId = definition.Id,
                 Name = definition.Name,
                 Robot = robot,

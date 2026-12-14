@@ -25,7 +25,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Npgsql;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -45,7 +44,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
     private AutoScheduleJobs _registry = null!;
     private readonly Clock _clock = new();
     private readonly RetryInterceptor _retry = new();
-    private readonly Mock<IMissionSchedulingService> _scheduling = new();
+    private readonly Mock<IIsarService> _isar = new();
     private readonly Mock<IBackgroundJobClient> _jobs = new(MockBehavior.Strict);
     private readonly Mock<ISignalRService> _signals = new();
     private int _jobNumber;
@@ -60,7 +59,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
 
     private sealed class RetryInterceptor : SaveChangesInterceptor
     {
-        public bool FailOnce;
+        public Exception? PermanentFailure;
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
@@ -71,13 +70,9 @@ public class TestComputedAutoSchedules : IAsyncLifetime
             if (eventData.Context!.ChangeTracker.Entries<MissionRun>().Any())
             {
                 Assert.Null(eventData.Context.Database.CurrentTransaction);
-                if (FailOnce)
+                if (PermanentFailure != null)
                 {
-                    FailOnce = false;
-                    throw new NpgsqlException(
-                        "Simulated transient write failure",
-                        new TimeoutException()
-                    );
+                    throw PermanentFailure;
                 }
             }
             return ValueTask.FromResult(result);
@@ -89,17 +84,20 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         private readonly string _connectionString;
         private readonly RetryInterceptor _retry;
         private readonly ISignalRService _signals;
+        private readonly IIsarService _isar;
 
         public SchedulingFactory(
             string connectionString,
             RetryInterceptor retry,
-            ISignalRService signals
+            ISignalRService signals,
+            IIsarService isar
         )
             : base(connectionString)
         {
             _connectionString = connectionString;
             _retry = retry;
             _signals = signals;
+            _isar = isar;
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -113,8 +111,12 @@ public class TestComputedAutoSchedules : IAsyncLifetime
                         .AddInterceptors(_retry)
                         .Options
                 ));
+                services.AddScoped<IIsarService>(_ => _isar);
                 services.AddScoped<IMissionRunService>(provider =>
                     ActivatorUtilities.CreateInstance<MissionRunService>(provider, _signals)
+                );
+                services.AddScoped<IMissionSchedulingService>(provider =>
+                    ActivatorUtilities.CreateInstance<MissionSchedulingService>(provider, _signals)
                 );
             });
         }
@@ -125,7 +127,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         var setup = await TestSetupHelpers.ConfigurePostgreSqlDatabase();
         _container = setup.Item1;
         await setup.Item3.DisposeAsync();
-        _factory = new SchedulingFactory(setup.Item2, _retry, _signals.Object);
+        _factory = new SchedulingFactory(setup.Item2, _retry, _signals.Object, _isar.Object);
         _scope = _factory.Services.CreateScope();
         var services = _scope.ServiceProvider;
         _context = services.GetRequiredService<FlotillaDbContext>();
@@ -135,7 +137,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         var installation = await database.NewInstallation();
         var plant = await database.NewPlant(installation.InstallationCode);
         var area = await database.NewInspectionArea(installation.InstallationCode, plant.PlantCode);
-        _robot = await database.NewRobot(RobotStatus.Available, installation, area.Id);
+        _robot = await database.NewRobot(RobotStatus.Home, installation, area.Id);
         _definition = await database.NewMissionDefinition(
             null,
             installation.InstallationCode,
@@ -174,8 +176,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
             NullLogger<AutoScheduleService>.Instance,
             services.GetRequiredService<IMissionDefinitionService>(),
             services.GetRequiredService<IRobotService>(),
-            services.GetRequiredService<IMissionRunService>(),
-            _scheduling.Object,
+            services.GetRequiredService<IMissionSchedulingService>(),
             _signals.Object,
             services.GetRequiredService<IAccessRoleService>(),
             _jobs.Object,
@@ -292,22 +293,45 @@ public class TestComputedAutoSchedules : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RetryWakesAlreadyPersistedRunAfterWakeupFailure()
+    public async Task IsarRejectionSoftDeletesMissionRun()
     {
         var next = await Next();
         _clock.Now = next.ScheduledAt;
-        _scheduling
-            .SetupSequence(s => s.StartNextMissionRunIfSystemIsAvailable(It.IsAny<Robot>()))
-            .ThrowsAsync(new TimeoutException("Transient queue wake-up failure"))
-            .Returns(Task.CompletedTask);
-        await Assert.ThrowsAsync<TimeoutException>(() => Dispatch(next));
-        Assert.Single(await _context.MissionRuns.ToListAsync(Token));
+        _isar
+            .Setup(s => s.ScheduleMission(It.IsAny<Robot>(), It.IsAny<MissionRun>()))
+            .ThrowsAsync(new MissionException("ISAR rejected mission", 400));
+
         await Dispatch(next);
-        Assert.Single(await _context.MissionRuns.ToListAsync(Token));
-        _scheduling.Verify(
-            s => s.StartNextMissionRunIfSystemIsAvailable(It.IsAny<Robot>()),
-            Times.Exactly(2)
+
+        var run = await Persisted();
+        Assert.True(run.IsDeprecated);
+        Assert.Null(await _runs.ReadById(run.Id));
+        _isar.Verify(
+            s => s.ScheduleMission(It.IsAny<Robot>(), It.Is<MissionRun>(r => r.Id == run.Id)),
+            Times.Once
         );
+        _signals.Verify(
+            s =>
+                s.SendMessageAsync(
+                    "Mission run deleted",
+                    It.IsAny<Installation>(),
+                    It.IsAny<MissionRunResponse>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task SaveFailureDoesNotCallIsar()
+    {
+        var next = await Next();
+        _clock.Now = next.ScheduledAt;
+        _retry.PermanentFailure = new InvalidOperationException("Simulated save failure");
+
+        await Dispatch(next);
+
+        Assert.Empty(await _context.MissionRuns.ToListAsync(Token));
+        _isar.VerifyNoOtherCalls();
         _signals.Verify(
             s =>
                 s.SendMessageAsync(
@@ -315,7 +339,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
                     It.IsAny<Installation>(),
                     It.IsAny<MissionRunResponse>()
                 ),
-            Times.Once
+            Times.Never
         );
     }
 
@@ -382,6 +406,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         _clock.Now = next.ScheduledAt;
         await restarted.DispatchOccurrence(_definition.Id, next.ScheduledAt);
         Assert.Empty(await _context.MissionRuns.ToListAsync(Token));
+        _isar.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -442,7 +467,17 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         Assert.Equal(before + 1, _jobNumber);
         _clock.Now = next.ScheduledAt;
         await restarted.DispatchOccurrence(_definition.Id, next.ScheduledAt);
-        Assert.Equal(_definition.Id, (await _context.MissionRuns.SingleAsync(Token)).MissionId);
+        var run = await Persisted();
+        Assert.Equal(_definition.Id, run.MissionId);
+        Assert.False(run.IsDeprecated);
+        _isar.Verify(
+            s =>
+                s.ScheduleMission(
+                    It.Is<Robot>(r => r.Id == _robot.Id),
+                    It.Is<MissionRun>(r => r.Id == run.Id)
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -641,22 +676,41 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         Assert.Single(await _context.AutoScheduleSkips.ToListAsync(Token));
         await Dispatch(next);
         Assert.Empty(await _context.MissionRuns.ToListAsync(Token));
+        _isar.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task ExactEligibilityAndSequentialJobsRespectTheExistingQueue()
+    public async Task ExactEligibilityAndSequentialJobsEachCreateNewMissionRun()
     {
         var next = await Next();
         _clock.Now = next.ScheduledAt.AddTicks(-1);
         await Dispatch(next);
         Assert.Empty(await _context.MissionRuns.ToListAsync(Token));
+        _isar.VerifyNoOtherCalls();
+
+        _isar
+            .Setup(s => s.ScheduleMission(It.IsAny<Robot>(), It.IsAny<MissionRun>()))
+            .Returns(
+                async (Robot _, MissionRun run) =>
+                {
+                    using var readScope = _factory.Services.CreateScope();
+                    var persisted = await readScope
+                        .ServiceProvider.GetRequiredService<FlotillaDbContext>()
+                        .MissionRuns.Include(r => r.Tasks)
+                        .SingleAsync(r => r.Id == run.Id, Token);
+                    Assert.False(persisted.IsDeprecated);
+                    Assert.Single(persisted.Tasks);
+                }
+            );
+
         _clock.Now = next.ScheduledAt;
         await Dispatch(next);
         await Dispatch(next);
-        Assert.Single(await _context.MissionRuns.ToListAsync(Token));
-        Assert.Single((await Persisted()).Tasks);
-        _scheduling.Verify(
-            s => s.StartNextMissionRunIfSystemIsAvailable(It.IsAny<Robot>()),
+        var runs = await _context.MissionRuns.ToListAsync(Token);
+        Assert.Equal(2, runs.Count);
+        Assert.All(runs, r => Assert.False(r.IsDeprecated));
+        _isar.Verify(
+            s => s.ScheduleMission(It.IsAny<Robot>(), It.IsAny<MissionRun>()),
             Times.Exactly(2)
         );
         _signals.Verify(
@@ -666,7 +720,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
                     It.IsAny<Installation>(),
                     It.IsAny<MissionRunResponse>()
                 ),
-            Times.Once
+            Times.Exactly(2)
         );
     }
 
@@ -682,8 +736,14 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         Assert.Equal(jobsBefore + 3, _jobNumber);
         await restarted.DispatchOccurrence(_definition.Id, next.ScheduledAt);
         Assert.Empty(await _context.MissionRuns.ToListAsync(Token));
+        _isar.VerifyNoOtherCalls();
         await Dispatch(next);
-        Assert.Single(await _context.MissionRuns.ToListAsync(Token));
+        var run = await Persisted();
+        Assert.False(run.IsDeprecated);
+        _isar.Verify(
+            s => s.ScheduleMission(It.IsAny<Robot>(), It.Is<MissionRun>(r => r.Id == run.Id)),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -699,15 +759,14 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         await _definitions.Delete(_definition.Id);
         await Dispatch(next);
         Assert.Empty(await _context.MissionRuns.ToListAsync(Token));
+        _isar.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task SuccessfulRunReferenceAndDeprecationStillPersist()
     {
-        var next = await Next();
-        _clock.Now = next.ScheduledAt;
-        await Dispatch(next);
-        var runId = (await Persisted()).Id;
+        var database = _scope.ServiceProvider.GetRequiredService<DatabaseUtilities>();
+        var runId = (await database.NewMissionRun(_definition, _robot, writeToDatabase: true)).Id;
         await _context
             .MissionRuns.Where(r => r.Id == runId)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, MissionStatus.Successful), Token);
@@ -743,7 +802,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         await _definitions.Update(current);
         var database = _scope.ServiceProvider.GetRequiredService<DatabaseUtilities>();
         var replacement = await database.NewRobot(
-            RobotStatus.Available,
+            RobotStatus.Home,
             _definition.InspectionArea.Installation,
             _definition.InspectionArea.Id
         );
@@ -753,12 +812,47 @@ public class TestComputedAutoSchedules : IAsyncLifetime
                 s => s.SetProperty(r => r.CurrentInspectionAreaId, (string?)null),
                 Token
             );
+
+        Robot? scheduledRobot = null;
+        MissionRun? scheduledRun = null;
+        _isar
+            .Setup(s => s.ScheduleMission(It.IsAny<Robot>(), It.IsAny<MissionRun>()))
+            .Returns(
+                async (Robot robot, MissionRun run) =>
+                {
+                    scheduledRobot = robot;
+                    scheduledRun = run;
+                    using var readScope = _factory.Services.CreateScope();
+                    var persisted = await readScope
+                        .ServiceProvider.GetRequiredService<FlotillaDbContext>()
+                        .MissionRuns.Include(r => r.Tasks)
+                        .SingleAsync(r => r.Id == run.Id, Token);
+                    Assert.Equal("edited-task", Assert.Single(persisted.Tasks).TagId);
+                }
+            );
+
         _clock.Now = next.ScheduledAt;
         await Dispatch(next);
         var run = await Persisted();
+        Assert.False(run.IsDeprecated);
         Assert.Equal(replacement.Id, run.Robot.Id);
         Assert.Equal("edited-task", Assert.Single(run.Tasks).TagId);
         Assert.Equal(next.ScheduledAt.UtcDateTime, run.CreationTime);
+        Assert.NotNull(scheduledRobot);
+        Assert.NotNull(scheduledRun);
+        Assert.Equal(replacement.Id, scheduledRobot.Id);
+        Assert.Equal(run.Id, scheduledRun.Id);
+        Assert.Equal("edited-task", Assert.Single(scheduledRun.Tasks).TagId);
+        _isar.Verify(s => s.ScheduleMission(It.IsAny<Robot>(), It.IsAny<MissionRun>()), Times.Once);
+        _signals.Verify(
+            s =>
+                s.SendMessageAsync(
+                    "Mission run created",
+                    It.IsAny<Installation>(),
+                    It.IsAny<MissionRunResponse>()
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -879,43 +973,10 @@ public class TestComputedAutoSchedules : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ReadyWorkKeepsItsQueuePositionAndSuppressesAnotherRunOfTheSameMission()
+    public async Task DispatchNotifiesOnlyAfterCommitAndBeforeCallingIsar()
     {
         var next = await Next();
-        var manual = await _runs.Create(
-            new MissionRun
-            {
-                MissionId = "manual",
-                Name = "Manual",
-                Robot = _robot,
-                InspectionArea = _definition.InspectionArea,
-                InstallationCode = _definition.InstallationCode,
-                CreationTime = _clock.Now.UtcDateTime,
-                Tasks = [],
-            }
-        );
-        _clock.Now = next.ScheduledAt;
-        await Dispatch(next);
-        var queue = await _runs.ReadMissionRunQueue(_robot.Id);
-        Assert.Equal(new[] { manual.Id, (await Persisted()).Id }, queue.Select(r => r.Id));
-        next = await Next();
-        _clock.Now = next.ScheduledAt;
-        await Dispatch(next);
-        Assert.Equal(
-            queue.Select(r => r.Id),
-            (await _runs.ReadMissionRunQueue(_robot.Id)).Select(r => r.Id)
-        );
-        _scheduling.Verify(
-            s => s.StartNextMissionRunIfSystemIsAvailable(It.IsAny<Robot>()),
-            Times.Exactly(2)
-        );
-    }
-
-    [Fact]
-    public async Task FailureBeforeSaveRetriesAndNotifiesOnlyAfterCommit()
-    {
-        var next = await Next();
-        var notifications = 0;
+        var events = new List<string>();
         _signals
             .Setup(s =>
                 s.SendMessageAsync(
@@ -932,20 +993,19 @@ public class TestComputedAutoSchedules : IAsyncLifetime
                         .ServiceProvider.GetRequiredService<FlotillaDbContext>()
                         .MissionRuns.Any(r => r.MissionId == _definition.Id)
                 );
-                notifications++;
+                events.Add("notified");
                 return Task.CompletedTask;
             });
+        _isar
+            .Setup(s => s.ScheduleMission(It.IsAny<Robot>(), It.IsAny<MissionRun>()))
+            .Callback(() => events.Add("isar"))
+            .Returns(Task.CompletedTask);
         _clock.Now = next.ScheduledAt;
-        _retry.FailOnce = true;
         await Dispatch(next);
-        Assert.False(_retry.FailOnce);
-        Assert.Equal(1, notifications);
+        Assert.Equal(["notified", "isar"], events);
         Assert.Single(await _context.MissionRuns.ToListAsync(Token));
         Assert.Single((await Persisted()).Tasks);
-        _scheduling.Verify(
-            s => s.StartNextMissionRunIfSystemIsAvailable(It.IsAny<Robot>()),
-            Times.Once
-        );
+        _isar.Verify(s => s.ScheduleMission(It.IsAny<Robot>(), It.IsAny<MissionRun>()), Times.Once);
     }
 
     [Fact]
@@ -971,7 +1031,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
                 ),
             Times.Once
         );
-        _scheduling.VerifyNoOtherCalls();
+        _isar.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -1035,14 +1095,15 @@ public class TestComputedAutoSchedules : IAsyncLifetime
                     ),
                 Times.Once
             );
-            _scheduling.VerifyNoOtherCalls();
+            _isar.VerifyNoOtherCalls();
             return;
         }
         var run = await Persisted();
+        Assert.False(run.IsDeprecated);
         Assert.Equal("DiagnosticRoutine", run.RobotMissionId);
         Assert.Empty(run.Tasks);
-        _scheduling.Verify(
-            s => s.StartNextMissionRunIfSystemIsAvailable(It.IsAny<Robot>()),
+        _isar.Verify(
+            s => s.ScheduleMission(It.IsAny<Robot>(), It.Is<MissionRun>(r => r.Id == run.Id)),
             Times.Once
         );
     }
@@ -1051,66 +1112,29 @@ public class TestComputedAutoSchedules : IAsyncLifetime
     public async Task UnsupportedCapabilitiesNeverCreateRunOrSendSuccess()
     {
         var next = await Next();
+        _context.ChangeTracker.Clear();
+        _robot.RobotCapabilities = [RobotCapabilitiesEnum.take_image];
+        await _scope.ServiceProvider.GetRequiredService<IRobotService>().Update(_robot);
+        _context.ChangeTracker.Clear();
         var current = (await _definitions.ReadById(_definition.Id))!;
         current.Tasks[0].SensorType = SensorType.ThermalImage;
         await _definitions.Update(current);
+        _signals.Invocations.Clear();
         _clock.Now = next.ScheduledAt;
-        await Assert.ThrowsAsync<UnsupportedRobotCapabilityException>(() => Dispatch(next));
+        await Dispatch(next);
         Assert.Empty(await _context.MissionRuns.ToListAsync(Token));
         Assert.Empty(_signals.Invocations);
-        _scheduling.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task LegacyFractionalSlotsShareOneIdentityAcrossSkipRestartAndDispatch()
-    {
-        var instant = _clock.Now.AddHours(1).AddTicks(1234567);
-        var expected = TimeZoneUtilities.ToPostgresPrecision(instant);
-        var local = TimeZoneInfo.ConvertTime(instant, TimeZoneUtilities.CetZone);
-        var time = TimeOnly.FromDateTime(local.DateTime);
-        await UpdateSchedule([
-            new TimeAndDay(local.DayOfWeek, time),
-            new TimeAndDay(local.DayOfWeek, time.Add(TimeSpan.FromTicks(1))),
-        ]);
-        var next = Assert.Single(await _service.ReadUpcoming(_definition.InstallationCode));
-        Assert.Equal(expected, next.ScheduledAt);
-        Assert.True(
-            await _service.SkipOccurrence(_definition, instant.ToOffset(TimeSpan.FromHours(2)))
-        );
-        Assert.Equal(expected, (await _context.AutoScheduleSkips.SingleAsync(Token)).ScheduledAt);
-        Assert.Equal(
-            expected,
-            await _context
-                .Database.SqlQuery<DateTimeOffset>($"SELECT {instant} AS \"Value\"")
-                .SingleAsync(Token)
-        );
-        using var scope = _factory.Services.CreateScope();
-        var restarted = Worker(scope.ServiceProvider, new AutoScheduleJobs(_clock));
-        await restarted.Reconcile(_definition);
-        var upcoming = Assert.Single(await restarted.ReadUpcoming(_definition.InstallationCode));
-        Assert.Equal(next.ScheduledAt, upcoming.ScheduledAt);
-        Assert.Equal(AutoScheduleOccurrenceStatus.Skipped, upcoming.Status);
-        Assert.True(await restarted.UnskipOccurrence(_definition, await PersistedSkipId(expected)));
-        _clock.Now = expected.AddTicks(-1);
-        await restarted.DispatchOccurrence(_definition.Id, instant);
-        Assert.Empty(await _context.MissionRuns.ToListAsync(Token));
-        _clock.Now = expected;
-        await restarted.DispatchOccurrence(_definition.Id, instant);
-        await restarted.DispatchOccurrence(_definition.Id, expected);
-        Assert.Equal(_definition.Id, (await _context.MissionRuns.SingleAsync(Token)).MissionId);
-        _scheduling.Verify(
-            s => s.StartNextMissionRunIfSystemIsAvailable(It.IsAny<Robot>()),
-            Times.Exactly(2)
-        );
+        _isar.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task MigrationsPreserveDefinitionsRunsAndSkipUniqueness()
     {
         var next = await Next();
-        _clock.Now = next.ScheduledAt;
-        await Dispatch(next);
-        var originalRunId = (await Persisted()).Id;
+        var database = _scope.ServiceProvider.GetRequiredService<DatabaseUtilities>();
+        var originalRunId = (
+            await database.NewMissionRun(_definition, _robot, writeToDatabase: true)
+        ).Id;
         var schedulingMigration = _context
             .Database.GetMigrations()
             .Single(m => m.EndsWith("_AddDatedAutoScheduling", StringComparison.Ordinal));

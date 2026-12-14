@@ -9,7 +9,7 @@ namespace Api.Services
 {
     public interface IIsarService
     {
-        public Task StartMission(Robot robot, MissionRun missionRun);
+        public Task ScheduleMission(Robot robot, MissionRun missionRun);
 
         public Task ReturnHome(Robot robot);
 
@@ -38,7 +38,7 @@ namespace Api.Services
     {
         public const string ServiceName = "IsarApi";
 
-        public async Task StartMission(Robot robot, MissionRun missionRun)
+        public async Task ScheduleMission(Robot robot, MissionRun missionRun)
         {
             var isarMissionDefinition = new
             {
@@ -51,7 +51,7 @@ namespace Api.Services
                 response = await CallApi(
                     HttpMethod.Post,
                     robot.IsarUri,
-                    "schedule/start-mission",
+                    "schedule/schedule-mission",
                     isarMissionDefinition
                 );
             }

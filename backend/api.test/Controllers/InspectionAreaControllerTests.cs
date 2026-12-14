@@ -102,7 +102,7 @@ namespace Api.Test.Controllers
                 plant.PlantCode
             );
             var robot = await DatabaseUtilities.NewRobot(
-                RobotStatus.Available,
+                RobotStatus.Home,
                 installation,
                 inspectionArea.Id
             );
@@ -233,7 +233,7 @@ namespace Api.Test.Controllers
 
             Assert.True(response.IsSuccessStatusCode);
 
-            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Available, installation);
+            var robot = await DatabaseUtilities.NewRobot(RobotStatus.Home, installation);
 
             var tasks = new List<TaskQuery>
             {

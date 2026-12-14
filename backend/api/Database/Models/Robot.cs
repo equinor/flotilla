@@ -87,18 +87,6 @@ namespace Api.Database.Models
 
         public string? CurrentInspectionAreaId { get; set; }
 
-        public static bool IsStatusThatCanReceiveMissions(RobotStatus status)
-        {
-            var RobotStatusesWhereRobotCanStartMission = new[]
-            {
-                RobotStatus.Available,
-                RobotStatus.Home,
-                RobotStatus.ReturningHome,
-                RobotStatus.ReturnHomePaused,
-            };
-            return RobotStatusesWhereRobotCanStartMission.Contains(status);
-        }
-
         public IList<DocumentInfo> Documentation { get; set; }
 
         [Required]
@@ -144,7 +132,6 @@ namespace Api.Database.Models
 
     public enum RobotStatus
     {
-        Available,
         Busy,
         Home,
         Offline,

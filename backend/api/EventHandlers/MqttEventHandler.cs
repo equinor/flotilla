@@ -193,11 +193,6 @@ namespace Api.EventHandlers
                 robot.Status,
                 robot.CurrentInspectionAreaId
             );
-
-            if (Robot.IsStatusThatCanReceiveMissions(isarStatus.Status))
-            {
-                _eventAggregatorSingletonService.Publish(new RobotReadyForMissionsEventArgs(robot));
-            }
         }
 
         private async Task<Robot?> GetCachedRobotByIsarId(string isarId)
@@ -341,7 +336,7 @@ namespace Api.EventHandlers
                         Host = isarRobotInfo.Host,
                         Port = isarRobotInfo.Port,
                         RobotCapabilities = isarRobotInfo.Capabilities,
-                        Status = RobotStatus.Available,
+                        Status = RobotStatus.Busy,
                     }
                 );
             }

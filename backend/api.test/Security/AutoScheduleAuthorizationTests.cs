@@ -32,7 +32,6 @@ namespace Api.Test.Security
                 NullLogger<AutoScheduleService>.Instance,
                 definitions.Object,
                 Mock.Of<IRobotService>(),
-                Mock.Of<IMissionRunService>(),
                 Mock.Of<IMissionSchedulingService>(),
                 Mock.Of<ISignalRService>(),
                 roles.Object,

@@ -63,6 +63,7 @@ namespace Api.Controllers
 
             var newMissionRun = new MissionRun
             {
+                Id = Guid.NewGuid().ToString(),
                 Name = missionRun.Name,
                 Robot = robot,
                 MissionId = missionRun.MissionId,
@@ -81,20 +82,18 @@ namespace Api.Controllers
 
             try
             {
-                newMissionRun = await missionRunService.Create(newMissionRun);
-            }
-            catch (UnsupportedRobotCapabilityException)
-            {
-                return BadRequest(
-                    $"The robot {robot.Name} does not have the necessary capabilities to run the mission."
-                );
-            }
-
-            try
-            {
-                await missionSchedulingService.StartNextMissionRunIfSystemIsAvailable(
-                    newMissionRun.Robot
-                );
+                if (
+                    !await missionSchedulingService.CreateAndScheduleMissionRun(
+                        newMissionRun.Robot,
+                        newMissionRun
+                    )
+                )
+                {
+                    return StatusCode(
+                        StatusCodes.Status409Conflict,
+                        "Not able to start mission on the robot."
+                    );
+                }
             }
             catch (MissionRunNotFoundException e)
             {
@@ -163,6 +162,7 @@ namespace Api.Controllers
 
             var missionRun = new MissionRun
             {
+                Id = Guid.NewGuid().ToString(),
                 Name = missionDefinition.Name,
                 Robot = robot,
                 MissionId = missionDefinition.Id,
@@ -179,28 +179,25 @@ namespace Api.Controllers
                 missionRun.SetEstimatedTaskDuration();
             }
 
-            MissionRun newMissionRun;
             try
             {
-                newMissionRun = await missionRunService.Create(missionRun);
-            }
-            catch (UnsupportedRobotCapabilityException)
-            {
-                return BadRequest(
-                    $"The robot {robot.Name} does not have the necessary capabilities to run the mission."
-                );
-            }
-
-            try
-            {
-                await missionSchedulingService.StartNextMissionRunIfSystemIsAvailable(
-                    newMissionRun.Robot
-                );
+                if (
+                    !await missionSchedulingService.CreateAndScheduleMissionRun(
+                        missionRun.Robot,
+                        missionRun
+                    )
+                )
+                {
+                    return StatusCode(
+                        StatusCodes.Status409Conflict,
+                        "Not able to start mission on the robot."
+                    );
+                }
             }
             catch (MissionRunNotFoundException e)
             {
                 logger.LogError(
-                    $"Mission run created but then not found for robot ID: {newMissionRun.Robot.Id}. Exception: {e.Message}"
+                    $"Mission run created but then not found for robot ID: {missionRun.Robot.Id}. Exception: {e.Message}"
                 );
                 return StatusCode(
                     StatusCodes.Status500InternalServerError,
@@ -208,7 +205,7 @@ namespace Api.Controllers
                 );
             }
 
-            return CreatedAtAction(nameof(Schedule), new { id = newMissionRun.Id }, newMissionRun);
+            return CreatedAtAction(nameof(Schedule), new { id = missionRun.Id }, missionRun);
         }
     }
 }

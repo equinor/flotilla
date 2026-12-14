@@ -204,7 +204,6 @@ public static class TestSetupHelpers
             new Mock<ILogger<AutoScheduleService>>().Object,
             _missionDefinitionService,
             _robotService,
-            _missionRunService,
             _missionSchedulingService,
             signalRService,
             _accessRoleService,

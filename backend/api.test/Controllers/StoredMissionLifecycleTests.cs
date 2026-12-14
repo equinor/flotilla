@@ -60,7 +60,7 @@ namespace Api.Test.Controllers
                     {
                         var options = new DownstreamApiOptions();
                         configure(options);
-                        Assert.Equal("schedule/start-mission", options.RelativePath);
+                        Assert.Equal("schedule/schedule-mission", options.RelativePath);
                         using var json = JsonDocument.Parse(await content.ReadAsStringAsync(token));
                         var mission = json.RootElement.GetProperty("mission_definition");
                         Assert.Equal(4, mission.EnumerateObject().Count());
@@ -70,9 +70,6 @@ namespace Api.Test.Controllers
                             mission.GetProperty("robot_mission_id").GetString()
                         );
                         var runId = mission.GetProperty("id").GetString()!;
-                        var saved = await Runs.ReadById(runId);
-                        Assert.Equal("DiagnosticRoutine", saved!.RobotMissionId);
-                        Assert.Empty(saved.Tasks);
                         _requests.Add(runId);
                         return new HttpResponseMessage(HttpStatusCode.OK)
                         {
@@ -98,7 +95,7 @@ namespace Api.Test.Controllers
                 installation.InstallationCode,
                 plant.PlantCode
             );
-            _robot = await database.NewRobot(RobotStatus.Available, installation, area.Id);
+            _robot = await database.NewRobot(RobotStatus.Home, installation, area.Id);
             _robot.RobotCapabilities = [RobotCapabilitiesEnum.stored_mission];
             await _app.Services.GetRequiredService<IRobotService>().Update(_robot);
             using var response = await _client.PostAsJsonAsync(

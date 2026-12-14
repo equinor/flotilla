@@ -318,7 +318,7 @@ namespace Api.Test.Controllers
 
             var otherInstallation = await DatabaseUtilities.NewInstallation("OtherCode");
             var robot = await DatabaseUtilities.NewRobot(
-                RobotStatus.Available,
+                RobotStatus.Home,
                 otherInstallation,
                 inspectionArea.Id
             );
@@ -410,7 +410,7 @@ namespace Api.Test.Controllers
             );
 
             var robot = await DatabaseUtilities.NewRobot(
-                RobotStatus.Available,
+                RobotStatus.Home,
                 installation,
                 inspectionAreaRobot.Id
             );

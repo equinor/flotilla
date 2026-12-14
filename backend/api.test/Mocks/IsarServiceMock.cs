@@ -4,37 +4,18 @@ using System.Threading.Tasks;
 using Api.Database.Models;
 using Api.Services;
 using Api.Services.Models;
-using Api.Utilities;
 
 namespace Api.Test.Mocks
 {
     public class MockIsarService : IIsarService
     {
-        public bool isStartCalled = false;
-        public bool isStarted = false;
+        public bool isScheduleCalled = false;
 
-        public async Task StartMission(Robot robot, MissionRun mission)
+        public async Task ScheduleMission(Robot robot, MissionRun mission)
         {
-            isStartCalled = true;
-            var startMissionStatuses = new List<RobotStatus>
-            {
-                RobotStatus.Available,
-                RobotStatus.Home,
-                RobotStatus.ReturnHomePaused,
-                RobotStatus.ReturningHome,
-            };
-            if (!startMissionStatuses.Contains(robot.Status))
-            {
-                if (robot.Status == RobotStatus.Busy)
-                    throw new RobotBusyException("Robot was not available when starting mission");
-                else
-                    throw new MissionException(
-                        $"Robot had the wrong status when starting mission. Robot status: ${robot.Status}"
-                    );
-            }
+            isScheduleCalled = true;
 
             await Task.Run(() => Thread.Sleep(1));
-            isStarted = true;
         }
 
         public async Task ReturnHome(Robot robot)
