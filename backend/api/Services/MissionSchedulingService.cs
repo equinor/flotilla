@@ -53,31 +53,6 @@ namespace Api.Services
                 return false;
             }
 
-            var currentInspectionArea = await inspectionAreaService.ReadById(
-                robot.CurrentInspectionAreaId,
-                readOnly: true
-            );
-
-            if (currentInspectionArea == null)
-            {
-                logger.LogError(
-                    "Robot {RobotName} with Id {RobotId} is not on a valid inspection area.",
-                    robot.Name,
-                    robot.Id
-                );
-                return false;
-            }
-
-            if (missionRun.Tasks.Count == 0 && missionRun.RobotMissionId is null)
-            {
-                logger.LogError(
-                    "MissionRun {MissionRunId} was not started on robot {RobotId} as the mission has no tasks",
-                    missionRun.Id,
-                    robot.Id
-                );
-                return false;
-            }
-
             missionRun.Tasks = await exclusionAreaService.FilterOutExcludedMissionTasks(
                 missionRun.Tasks,
                 missionRun.InstallationCode
@@ -119,6 +94,7 @@ namespace Api.Services
                 );
                 return false;
             }
+
             if (
                 missionRun.RobotMissionId is not null
                 && robot.RobotCapabilities?.Contains(RobotCapabilitiesEnum.stored_mission) != true
@@ -201,7 +177,16 @@ namespace Api.Services
                 throw new MissionRunNotFoundException(errorMessage);
             }
 
-            await AbortMissionRun(missionRun, stopReason ?? "");
+            await missionRunService.UpdateMissionRunProperty(
+                missionRun.Id,
+                "Status",
+                MissionStatus.Aborted
+            );
+            await missionRunService.UpdateMissionRunProperty(
+                missionRun.Id,
+                "StatusReason",
+                stopReason ?? ""
+            );
 
             try
             {
@@ -220,20 +205,6 @@ namespace Api.Services
             }
 
             return missionRun;
-        }
-
-        public async Task AbortMissionRun(MissionRun missionRun, string abortReason)
-        {
-            await missionRunService.UpdateMissionRunProperty(
-                missionRun.Id,
-                "Status",
-                MissionStatus.Aborted
-            );
-            await missionRunService.UpdateMissionRunProperty(
-                missionRun.Id,
-                "StatusReason",
-                abortReason
-            );
         }
 
         public async Task<bool> UnscheduleMission(MissionRun missionRun)
