@@ -7,14 +7,8 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Api.Database.Context;
-using Api.Services;
-using Api.Test.Database;
-using Api.Test.Mocks;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Moq;
 using Testcontainers.PostgreSql;
 using Xunit.Sdk;
 
@@ -112,113 +106,6 @@ public static class TestSetupHelpers
         );
 
         return client;
-    }
-
-    /// <summary>
-    /// Create an instance of DatabaseUutilities. It should only be used when the Application Factory is not used.
-    /// It is called Isolated since it creates a new instance of all services.
-    /// </summary>
-    public static DatabaseUtilities CreateIsolatedDatabaseUtilities(FlotillaDbContext context)
-    {
-        var _accessRoleService = new AccessRoleService(context, new HttpContextAccessor());
-        var _installationService = new InstallationService(
-            context,
-            _accessRoleService,
-            new Mock<ILogger<InstallationService>>().Object
-        );
-        var _missionTaskService = new MissionTaskService(
-            context,
-            _accessRoleService,
-            new Mock<ILogger<MissionTaskService>>().Object
-        );
-        var _plantService = new PlantService(context, _installationService, _accessRoleService);
-        var _areaPolygonService = new AreaPolygonService();
-        var signalRService = new MockSignalRService();
-        var _inspectionAreaService = new InspectionAreaService(
-            context,
-            _installationService,
-            _plantService,
-            _accessRoleService,
-            signalRService,
-            _areaPolygonService,
-            new Mock<ILogger<InspectionAreaService>>().Object
-        );
-        var _userInfoService = new UserInfoService(
-            context,
-            new HttpContextAccessor(),
-            new Mock<ILogger<UserInfoService>>().Object
-        );
-        var _robotService = new RobotService(
-            context,
-            new Mock<ILogger<RobotService>>().Object,
-            signalRService,
-            _accessRoleService,
-            _installationService,
-            _inspectionAreaService
-        );
-        var _missionRunService = new MissionRunService(
-            context,
-            signalRService,
-            new Mock<ILogger<MissionRunService>>().Object,
-            _accessRoleService,
-            _missionTaskService,
-            _inspectionAreaService,
-            _robotService,
-            _userInfoService
-        );
-        var _errorHandlingService = new ErrorHandlingService(
-            new Mock<ILogger<ErrorHandlingService>>().Object,
-            _robotService,
-            _missionRunService
-        );
-        var _exclusionAreaService = new ExclusionAreaService(
-            context,
-            _installationService,
-            _plantService,
-            _accessRoleService,
-            signalRService,
-            _areaPolygonService,
-            _robotService,
-            _inspectionAreaService,
-            new MockIsarService(),
-            new Mock<ILogger<ExclusionAreaService>>().Object
-        );
-        var _missionSchedulingService = new MissionSchedulingService(
-            new Mock<ILogger<MissionSchedulingService>>().Object,
-            _missionRunService,
-            new MockIsarService(),
-            signalRService,
-            _errorHandlingService,
-            _exclusionAreaService
-        );
-        var _missionDefinitionService = new MissionDefinitionService(
-            context,
-            signalRService,
-            _accessRoleService,
-            new Mock<ILogger<MissionDefinitionService>>().Object,
-            _missionRunService
-        );
-        var _autoScheduleService = new AutoScheduleService(
-            new Mock<ILogger<AutoScheduleService>>().Object,
-            _missionDefinitionService,
-            _robotService,
-            _missionSchedulingService,
-            signalRService,
-            _accessRoleService,
-            new Mock<Hangfire.IBackgroundJobClient>().Object,
-            context,
-            TimeProvider.System,
-            new AutoScheduleJobs(TimeProvider.System)
-        );
-        var databaseUtilities = new DatabaseUtilities(
-            _missionRunService,
-            _missionDefinitionService,
-            _installationService,
-            _plantService,
-            _inspectionAreaService,
-            _robotService
-        );
-        return databaseUtilities;
     }
 
     public static async Task<bool> WaitFor(
