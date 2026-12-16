@@ -8,6 +8,8 @@ namespace Api.Services
     {
         public Task<bool> CreateAndScheduleMissionRun(Robot robot, MissionRun missionRun);
 
+        public Task<bool> UnscheduleMission(MissionRun missionRun);
+
         public Task<MissionRun> UpdateAbortedMission(
             string robotId,
             string? isarMissionRunId,
@@ -232,6 +234,31 @@ namespace Api.Services
                 "StatusReason",
                 abortReason
             );
+        }
+
+        public async Task<bool> UnscheduleMission(MissionRun missionRun)
+        {
+            try
+            {
+                await isarService.UnscheduleMission(missionRun.Robot, missionRun.Id);
+                await missionRunService.Delete(missionRun.Id);
+                return true;
+            }
+            catch (MissionNotFoundException)
+            {
+                await missionRunService.Delete(missionRun.Id);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(
+                    ex,
+                    "Mission run {MissionRunId} was not unscheduled successfully. {ErrorMessage}",
+                    missionRun.Id,
+                    ex.Message
+                );
+                return false;
+            }
         }
 
         private async Task StartMissionRun(MissionRun queuedMissionRun, Robot robot)

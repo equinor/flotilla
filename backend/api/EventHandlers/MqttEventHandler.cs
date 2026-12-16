@@ -825,6 +825,30 @@ namespace Api.EventHandlers
                 return;
             }
 
+            var queuedMissionRuns = await MissionRunService.ReadAll(
+                new MissionRunQueryStringParameters
+                {
+                    Statuses = [MissionStatus.Queued],
+                    RobotId = robot.Id,
+                    PageSize = 100,
+                }
+            );
+            foreach (var missionRun in queuedMissionRuns)
+            {
+                try
+                {
+                    await MissionRunService.Delete(missionRun.Id);
+                }
+                catch (Exception e)
+                {
+                    _logger.LogError(
+                        e,
+                        "Failed to delete queued mission run with id {MissionRunId}",
+                        missionRun.Id
+                    );
+                }
+            }
+
             _logger.LogInformation(
                 "Received ISAR restart event for robot {robotName} with ISAR id {isarId}.",
                 robot.Name,

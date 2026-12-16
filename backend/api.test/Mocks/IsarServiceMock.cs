@@ -18,6 +18,11 @@ namespace Api.Test.Mocks
             await Task.Run(() => Thread.Sleep(1));
         }
 
+        public async Task UnscheduleMission(Robot robot, string missionId)
+        {
+            await Task.Run(() => Thread.Sleep(1));
+        }
+
         public async Task ReturnHome(Robot robot)
         {
             await Task.Run(() => Thread.Sleep(1));

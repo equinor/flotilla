@@ -207,5 +207,93 @@ namespace Api.Controllers
 
             return CreatedAtAction(nameof(Schedule), new { id = missionRun.Id }, missionRun);
         }
+
+        /// <summary>
+        ///     Deletes the mission run with the specified id from the isar queue and the database.
+        /// </summary>
+        [HttpPost]
+        [Authorize(Policy = Role.User)]
+        [Route("unschedule/{missionId}")]
+        [ProducesResponseType(typeof(MissionRunResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<ActionResult<MissionRunResponse>> UnscheduleMissionRun(
+            [FromRoute] string missionId
+        )
+        {
+            var missionRun = await missionRunService.ReadById(missionId);
+            if (missionRun is null)
+            {
+                return NotFound($"Mission run with id {missionId} not found");
+            }
+
+            if (!await missionSchedulingService.UnscheduleMission(missionRun))
+            {
+                logger.LogWarning(
+                    "Mission run with id {missionRunId} could not be unscheduled.",
+                    missionRun.Id
+                );
+                return StatusCode(
+                    StatusCodes.Status409Conflict,
+                    "Not able to unschedule mission run."
+                );
+            }
+
+            logger.LogInformation(
+                "Mission run with id {missionRunId} successfully unscheduled.",
+                missionRun.Id
+            );
+            return Ok(new MissionRunResponse(missionRun));
+        }
+
+        /// <summary>
+        ///     Deletes all queued mission runs on the specified robot from the isar queue
+        ///     and the database.
+        /// </summary>
+        [HttpPost]
+        [Authorize(Policy = Role.User)]
+        [Route("unschedule-all/{robotId}")]
+        [ProducesResponseType(typeof(IList<MissionRunResponse>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<ActionResult<IList<MissionRunResponse>>> DeleteQueuedMissionRuns(
+            [FromRoute] string robotId
+        )
+        {
+            var queuedMissionRuns = await missionRunService.ReadAll(
+                new MissionRunQueryStringParameters
+                {
+                    Statuses = [MissionStatus.Queued],
+                    RobotId = robotId,
+                }
+            );
+
+            var missionRunResponse = new List<MissionRunResponse>();
+
+            foreach (var missionRun in queuedMissionRuns)
+            {
+                if (!await missionSchedulingService.UnscheduleMission(missionRun))
+                {
+                    missionRunResponse.Add(new MissionRunResponse(missionRun));
+                    logger.LogWarning(
+                        "Mission run with id {missionRunId} could not be unscheduled.",
+                        missionRun.Id
+                    );
+                }
+            }
+
+            if (missionRunResponse.Count > 0)
+            {
+                return StatusCode(
+                    StatusCodes.Status409Conflict,
+                    "Some mission runs could not be unscheduled."
+                );
+            }
+            return Ok(missionRunResponse);
+        }
     }
 }

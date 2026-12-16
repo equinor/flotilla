@@ -157,14 +157,14 @@ export class BackendApi {
         return result.content
     }
 
-    async deleteMission(missionId: string) {
-        const path: string = 'missions/runs/' + missionId
-        return await this.api.DELETE(path, '').catch(handleError('DELETE', path))
+    async unscheduleMission(missionId: string) {
+        const path: string = 'missions/unschedule/' + missionId
+        return await this.api.POST(path, '').catch(handleError('POST', path))
     }
 
-    async deleteAllMissions() {
-        const path: string = 'missions/runs/queued-missions'
-        return await this.api.DELETE(path, '').catch(handleError('DELETE', path))
+    async unscheduleAllMissions(robotId: string) {
+        const path: string = 'missions/unschedule-all/' + robotId
+        return await this.api.POST(path, '').catch(handleError('POST', path))
     }
 
     async pauseMission(robotId: string): Promise<void> {
