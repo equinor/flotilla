@@ -11,6 +11,8 @@ namespace Api.Services
     {
         public Task ScheduleMission(Robot robot, MissionRun missionRun);
 
+        public Task UnscheduleMission(Robot robot, string missionId);
+
         public Task ReturnHome(Robot robot);
 
         public Task StopMission(Robot robot);
@@ -93,6 +95,53 @@ namespace Api.Services
             logger.LogInformation(
                 "ISAR Mission '{MissionId}' started on robot '{RobotId}'",
                 isarMissionResponse.MissionId,
+                robot.Id
+            );
+        }
+
+        public async Task UnscheduleMission(Robot robot, string missionId)
+        {
+            HttpResponseMessage? response;
+            try
+            {
+                response = await CallApi(
+                    HttpMethod.Post,
+                    robot.IsarUri,
+                    $"schedule/unschedule-mission?mission_id={missionId}",
+                    null
+                );
+            }
+            catch (Exception e)
+            {
+                logger.LogError(
+                    "Encountered an exception when making an API call to ISAR: {Message}",
+                    e.Message
+                );
+                throw new IsarCommunicationException(e.Message);
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                    throw new MissionNotFoundException(
+                        "Mission '" + missionId + "' was not found on the robot"
+                    );
+                if (response.StatusCode == HttpStatusCode.Conflict)
+                    throw new RobotBusyException(
+                        "Robot was not able to unschedule mission '" + missionId + "'"
+                    );
+
+                (string message, int statusCode) = GetErrorDescriptionForFailedIsarRequest(
+                    response
+                );
+                string errorResponse = await response.Content.ReadAsStringAsync();
+                logger.LogError("{Message}: {ErrorResponse}", message, errorResponse);
+                throw new MissionException(message, statusCode);
+            }
+
+            logger.LogInformation(
+                "ISAR Mission '{MissionId}' unscheduled on robot '{RobotId}'",
+                missionId,
                 robot.Id
             );
         }

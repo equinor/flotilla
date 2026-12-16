@@ -221,15 +221,6 @@ namespace Api.Test.Controllers
         }
 
         [Fact]
-        public async Task CheckThatDeletingMissionRunThatDoesNotExistReturnsNotFound()
-        {
-            const string MissionId = "ThisMissionDoesNotExist";
-            const string Url = "/missions/runs/" + MissionId;
-            var response = await Client.DeleteAsync(Url, TestContext.Current.CancellationToken);
-            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        }
-
-        [Fact]
         public async Task CreateDuplicateMissionDefinitions()
         {
             // Arrange

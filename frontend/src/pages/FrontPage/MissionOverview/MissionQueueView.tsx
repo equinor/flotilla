@@ -45,14 +45,14 @@ export const RobotMissionQueueView = ({ robot }: { robot: RobotWithoutTelemetry 
     const backendApi = useBackendApi()
 
     const onDeleteMission = (mission: Mission) =>
-        backendApi.deleteMission(mission.id).catch(() => {
-            const errorMessage = TranslateText('Failed to delete mission from queue')
+        backendApi.unscheduleMission(mission.id).catch(() => {
+            const errorMessage = TranslateText('Failed to unschedule mission from queue')
             setBanner(errorMessage, 'error')
         })
 
     const onDeleteAllMissions = () =>
-        backendApi.deleteAllMissions().catch(() => {
-            const errorMessage = TranslateText('Failed to delete all missions from queue')
+        backendApi.unscheduleAllMissions(robot.id).catch(() => {
+            const errorMessage = TranslateText('Failed to unschedule all missions from robot queue')
             setBanner(errorMessage, 'error')
         })
 
