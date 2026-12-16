@@ -96,10 +96,6 @@ namespace Api.EventHandlers
                 .ServiceProvider.GetRequiredService<ILastMissionRunService>();
         private IMissionRunService MissionRunService =>
             _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IMissionRunService>();
-        private IMissionSchedulingService MissionScheduling =>
-            _scopeFactory
-                .CreateScope()
-                .ServiceProvider.GetRequiredService<IMissionSchedulingService>();
         private IMissionTaskService MissionTaskService =>
             _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IMissionTaskService>();
         private IRobotService RobotService =>
@@ -402,7 +398,7 @@ namespace Api.EventHandlers
 
             try
             {
-                var missionRun = await MissionScheduling.UpdateAbortedMission(
+                var missionRun = await MissionRunService.UpdateAbortedMission(
                     robot.Id,
                     isarAbortedMission.MissionId,
                     isarAbortedMission.Reason
@@ -868,7 +864,7 @@ namespace Api.EventHandlers
 
             try
             {
-                var missionRun = await MissionScheduling.UpdateAbortedMission(
+                var missionRun = await MissionRunService.UpdateAbortedMission(
                     robot.Id,
                     missionToAbort,
                     "Isar restarted during mission"

@@ -9,22 +9,14 @@ namespace Api.Services
         public Task<bool> CreateAndScheduleMissionRun(Robot robot, MissionRun missionRun);
 
         public Task<bool> UnscheduleMission(MissionRun missionRun);
-
-        public Task<MissionRun> UpdateAbortedMission(
-            string robotId,
-            string? isarMissionRunId,
-            string? stopReason = null
-        );
     }
 
     public class MissionSchedulingService(
         ILogger<MissionSchedulingService> logger,
         IMissionRunService missionRunService,
-        IRobotService robotService,
         IIsarService isarService,
         ISignalRService signalRService,
         IErrorHandlingService errorHandlingService,
-        IInspectionAreaService inspectionAreaService,
         IExclusionAreaService exclusionAreaService
     ) : IMissionSchedulingService
     {
@@ -140,71 +132,6 @@ namespace Api.Services
                 await missionRunService.Delete(missionRun.Id);
                 return false;
             }
-        }
-
-        public async Task<MissionRun> UpdateAbortedMission(
-            string robotId,
-            string? isarMissionRunId,
-            string? stopReason = null
-        )
-        {
-            var robot = await robotService.ReadById(robotId, readOnly: true);
-            if (robot == null)
-            {
-                string errorMessage = $"Robot with ID: {robotId} was not found in the database";
-                logger.LogError("{Message}", errorMessage);
-                throw new RobotNotFoundException(errorMessage);
-            }
-
-            if (isarMissionRunId is null)
-            {
-                if (robot.CurrentMissionId is null)
-                {
-                    string errorMessage =
-                        $"Robot {robotId} has no current mission to be moved back to the queue";
-                    logger.LogWarning("{Message}", errorMessage);
-                    throw new MissionRunNotFoundException(errorMessage);
-                }
-                isarMissionRunId = robot.CurrentMissionId;
-            }
-
-            var missionRun = await missionRunService.ReadById(isarMissionRunId, readOnly: true);
-            if (missionRun is null)
-            {
-                string errorMessage =
-                    $"Mission {isarMissionRunId} on robot {robotId} was not found and could not be put back on the queue";
-                logger.LogWarning("{Message}", errorMessage);
-                throw new MissionRunNotFoundException(errorMessage);
-            }
-
-            await missionRunService.UpdateMissionRunProperty(
-                missionRun.Id,
-                "Status",
-                MissionStatus.Aborted
-            );
-            await missionRunService.UpdateMissionRunProperty(
-                missionRun.Id,
-                "StatusReason",
-                stopReason ?? ""
-            );
-
-            try
-            {
-                if (robot.CurrentMissionId == missionRun.Id)
-                {
-                    await robotService.UpdateCurrentMissionId(robot.Id, null);
-                }
-            }
-            catch (RobotNotFoundException) { }
-            catch (MissionNotFoundException)
-            {
-                logger.LogError(
-                    "Mission not found when setting last mission run for mission definition {missionId}",
-                    missionRun.MissionId
-                );
-            }
-
-            return missionRun;
         }
 
         public async Task<bool> UnscheduleMission(MissionRun missionRun)

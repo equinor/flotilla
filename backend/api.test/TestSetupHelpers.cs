@@ -186,11 +186,9 @@ public static class TestSetupHelpers
         var _missionSchedulingService = new MissionSchedulingService(
             new Mock<ILogger<MissionSchedulingService>>().Object,
             _missionRunService,
-            _robotService,
             new MockIsarService(),
             signalRService,
             _errorHandlingService,
-            _inspectionAreaService,
             _exclusionAreaService
         );
         var _missionDefinitionService = new MissionDefinitionService(

@@ -47,6 +47,12 @@ namespace Api.Services
 
         public Task UpdateCurrentRobotMissionToFailed(string robotId);
 
+        public Task<MissionRun> UpdateAbortedMission(
+            string robotId,
+            string? isarMissionRunId,
+            string? stopReason = null
+        );
+
         public void DetachTracking(FlotillaDbContext context, MissionRun missionRun);
     }
 
@@ -568,6 +574,63 @@ namespace Api.Services
             );
 
             await Update(missionRun);
+            return missionRun;
+        }
+
+        public async Task<MissionRun> UpdateAbortedMission(
+            string robotId,
+            string? isarMissionRunId,
+            string? stopReason = null
+        )
+        {
+            var robot = await robotService.ReadById(robotId, readOnly: true);
+            if (robot == null)
+            {
+                string errorMessage = $"Robot with ID: {robotId} was not found in the database";
+                logger.LogError("{Message}", errorMessage);
+                throw new RobotNotFoundException(errorMessage);
+            }
+
+            if (isarMissionRunId is null)
+            {
+                if (robot.CurrentMissionId is null)
+                {
+                    string errorMessage =
+                        $"Robot {robotId} has no current mission to be moved back to the queue";
+                    logger.LogWarning("{Message}", errorMessage);
+                    throw new MissionRunNotFoundException(errorMessage);
+                }
+                isarMissionRunId = robot.CurrentMissionId;
+            }
+
+            var missionRun = await ReadById(isarMissionRunId, readOnly: true);
+            if (missionRun is null)
+            {
+                string errorMessage =
+                    $"Mission {isarMissionRunId} on robot {robotId} was not found and could not be put back on the queue";
+                logger.LogWarning("{Message}", errorMessage);
+                throw new MissionRunNotFoundException(errorMessage);
+            }
+
+            await UpdateMissionRunProperty(missionRun.Id, "Status", MissionStatus.Aborted);
+            await UpdateMissionRunProperty(missionRun.Id, "StatusReason", stopReason ?? "");
+
+            try
+            {
+                if (robot.CurrentMissionId == missionRun.Id)
+                {
+                    await robotService.UpdateCurrentMissionId(robot.Id, null);
+                }
+            }
+            catch (RobotNotFoundException) { }
+            catch (MissionNotFoundException)
+            {
+                logger.LogError(
+                    "Mission not found when setting last mission run for mission definition {missionId}",
+                    missionRun.MissionId
+                );
+            }
+
             return missionRun;
         }
 
