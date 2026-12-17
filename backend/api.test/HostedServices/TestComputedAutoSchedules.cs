@@ -116,7 +116,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
                     ActivatorUtilities.CreateInstance<MissionRunService>(provider, _signals)
                 );
                 services.AddScoped<IMissionSchedulingService>(provider =>
-                    ActivatorUtilities.CreateInstance<MissionSchedulingService>(provider, _signals)
+                    ActivatorUtilities.CreateInstance<MissionSchedulingService>(provider)
                 );
             });
         }

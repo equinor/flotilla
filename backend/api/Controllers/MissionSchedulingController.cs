@@ -82,17 +82,13 @@ namespace Api.Controllers
 
             try
             {
-                if (
-                    !await missionSchedulingService.CreateAndScheduleMissionRun(
-                        newMissionRun.Robot,
-                        newMissionRun
-                    )
-                )
+                var error = await missionSchedulingService.CreateAndScheduleMissionRun(
+                    newMissionRun.Robot,
+                    newMissionRun
+                );
+                if (error != null)
                 {
-                    return StatusCode(
-                        StatusCodes.Status409Conflict,
-                        "Not able to start mission on the robot."
-                    );
+                    return StatusCode(StatusCodes.Status400BadRequest, error);
                 }
             }
             catch (MissionRunNotFoundException e)
@@ -181,17 +177,13 @@ namespace Api.Controllers
 
             try
             {
-                if (
-                    !await missionSchedulingService.CreateAndScheduleMissionRun(
-                        missionRun.Robot,
-                        missionRun
-                    )
-                )
+                var error = await missionSchedulingService.CreateAndScheduleMissionRun(
+                    missionRun.Robot,
+                    missionRun
+                );
+                if (error != null)
                 {
-                    return StatusCode(
-                        StatusCodes.Status409Conflict,
-                        "Not able to start mission on the robot."
-                    );
+                    return StatusCode(StatusCodes.Status400BadRequest, error);
                 }
             }
             catch (MissionRunNotFoundException e)

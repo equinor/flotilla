@@ -6,7 +6,7 @@ namespace Api.Services
 {
     public interface IMissionSchedulingService
     {
-        public Task<bool> CreateAndScheduleMissionRun(Robot robot, MissionRun missionRun);
+        public Task<string?> CreateAndScheduleMissionRun(Robot robot, MissionRun missionRun);
 
         public Task<bool> UnscheduleMission(MissionRun missionRun);
     }
@@ -15,12 +15,11 @@ namespace Api.Services
         ILogger<MissionSchedulingService> logger,
         IMissionRunService missionRunService,
         IIsarService isarService,
-        ISignalRService signalRService,
         IErrorHandlingService errorHandlingService,
         IExclusionAreaService exclusionAreaService
     ) : IMissionSchedulingService
     {
-        public async Task<bool> CreateAndScheduleMissionRun(Robot robot, MissionRun missionRun)
+        public async Task<string?> CreateAndScheduleMissionRun(Robot robot, MissionRun missionRun)
         {
             logger.LogInformation(
                 "Robot {robotName} has status {robotStatus} and current inspection area id {areaId}. Starting mission with inspection area id {missionAreaId}",
@@ -37,12 +36,7 @@ namespace Api.Services
                     robot.Name,
                     robot.Id
                 );
-                signalRService.ReportGeneralFailToSignalR(
-                    robot,
-                    $"Robot {robot.Name} is not in an Inspection Area",
-                    "Robot is not in an Inspection Area and therefore cannot start a mission."
-                );
-                return false;
+                return "Robot is not in an Inspection Area";
             }
 
             missionRun.Tasks = await exclusionAreaService.FilterOutExcludedMissionTasks(
@@ -57,7 +51,7 @@ namespace Api.Services
                     missionRun.Id,
                     robot.Id
                 );
-                return false;
+                return "All tasks are in exclusion areas";
             }
 
             if (
@@ -73,7 +67,7 @@ namespace Api.Services
                     robot.Id,
                     missionRun.Id
                 );
-                return false;
+                return "Robot is not on the same inspection area as the mission run";
             }
 
             if (missionRun.IncludesUnsupportedInspectionType())
@@ -84,7 +78,7 @@ namespace Api.Services
                     robot.Id,
                     missionRun.Id
                 );
-                return false;
+                return "Mission requires unsupported inspection types";
             }
 
             if (
@@ -98,7 +92,7 @@ namespace Api.Services
                     robot.Id,
                     missionRun.Id
                 );
-                return false;
+                return "Robot lacks the required capability for stored mission";
             }
 
             try
@@ -113,13 +107,13 @@ namespace Api.Services
                     missionRun.Id,
                     ex.Message
                 );
-                return false;
+                return "Failed to create mission run in Flotilla database";
             }
 
             try
             {
                 await StartMissionRun(missionRun, robot);
-                return true;
+                return null;
             }
             catch (Exception ex)
             {
@@ -130,7 +124,7 @@ namespace Api.Services
                     ex.Message
                 );
                 await missionRunService.Delete(missionRun.Id);
-                return false;
+                return "Mission run was not started successfully on the robot";
             }
         }
 
