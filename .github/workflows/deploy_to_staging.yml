@@ -14,18 +14,6 @@ on:
     types: [published]
 
 jobs:
-  run_migrations:
-    name: Update database in Staging
-    permissions:
-      contents: read
-      pull-requests: read
-      id-token: write
-    uses: equinor/armada/.github/workflows/run_dotnet_migrations.yml@main
-    with:
-      environment: Staging
-      working_directory: backend/api
-      azure_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
   build-and-push-latest-release-flotilla-component-to-robotics-staging-container-registry:
     name: Build and push latest release flotilla components to robotics staging container registry
     permissions:
@@ -34,16 +22,33 @@ jobs:
       id-token: write
     strategy:
       matrix:
-        component: [broker, backend, frontend]
+        include:
+          - image_name: robotics/flotilla-broker
+            path_to_dockerfile: broker/Dockerfile
+            path_to_context: ./broker
+            push_to_ghcr: true
+          - image_name: robotics/flotilla-backend
+            path_to_dockerfile: backend/Dockerfile
+            path_to_context: ./backend
+            push_to_ghcr: true
+          - image_name: robotics/flotilla-frontend
+            path_to_dockerfile: frontend/Dockerfile
+            path_to_context: ./frontend
+            push_to_ghcr: true
+          # Applied by the Argo CD PreSync hook; built from the same commit as the backend.
+          - image_name: robotics/flotilla-migrations
+            path_to_dockerfile: backend/Dockerfile.migrations
+            path_to_context: ./backend
+            push_to_ghcr: false
     uses: equinor/armada/.github/workflows/build_and_publish_docker_image_to_container_registry.yml@main
     with:
       registry: roboticsstagingacr.azurecr.io
-      image_name: robotics/flotilla-${{ matrix.component }}
+      image_name: ${{ matrix.image_name }}
       tag: ${{ github.event.release.tag_name }}
       secondary_tag: latest
-      push_to_ghcr: true
-      path_to_dockerfile: ${{ matrix.component}}/Dockerfile
-      path_to_context: ./${{ matrix.component}}
+      push_to_ghcr: ${{ matrix.push_to_ghcr }}
+      path_to_dockerfile: ${{ matrix.path_to_dockerfile }}
+      path_to_context: ${{ matrix.path_to_context }}
       # Authenticate to the registry with a federated credential instead
       # of the registry password. The environment below is what the OIDC
       # subject binds to on the Azure side.
@@ -61,11 +66,15 @@ jobs:
       max-parallel: 1
       matrix:
         component: [frontend, backend, broker]
+        include:
+          - component: backend
+            paired_image_name: robotics/flotilla-migrations
     uses: equinor/armada/.github/workflows/update_kubernetes_deployment.yml@main
     with:
       environment: staging
       registry: roboticsstagingacr.azurecr.io
       image_name: robotics/flotilla-${{ matrix.component }}
+      paired_image_name: ${{ matrix.paired_image_name }}
       tag: ${{ github.event.release.tag_name }}
       author_name: ${{ github.event.release.author.login }}
       infrastructure_repository: equinor/robotics-infrastructure
