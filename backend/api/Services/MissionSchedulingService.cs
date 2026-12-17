@@ -113,6 +113,7 @@ namespace Api.Services
             try
             {
                 await StartMissionRun(missionRun, robot);
+                logger.LogInformation("Started mission run '{Id}'", missionRun.Id);
                 return null;
             }
             catch (Exception ex)
@@ -153,21 +154,11 @@ namespace Api.Services
             }
         }
 
-        private async Task StartMissionRun(MissionRun queuedMissionRun, Robot robot)
+        private async Task StartMissionRun(MissionRun missionRun, Robot robot)
         {
-            // Reset status reason in case this is a restarted mission run
-            if (queuedMissionRun.StatusReason != null)
-            {
-                await missionRunService.UpdateMissionRunProperty(
-                    queuedMissionRun.Id,
-                    "StatusReason",
-                    null
-                );
-            }
-
             try
             {
-                await isarService.ScheduleMission(robot, queuedMissionRun);
+                await isarService.ScheduleMission(robot, missionRun);
             }
             catch (HttpRequestException e)
             {
@@ -188,8 +179,6 @@ namespace Api.Services
                 logger.LogError(e, "{Message}", ErrorMessage);
                 throw new IsarCommunicationException(ErrorMessage);
             }
-
-            logger.LogInformation("Started mission run '{Id}'", queuedMissionRun.Id);
         }
     }
 }
