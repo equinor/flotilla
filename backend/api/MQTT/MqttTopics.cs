@@ -24,6 +24,7 @@ namespace Api.Mqtt
             { "isar/+/cloud_health", typeof(IsarCloudHealthMessage) },
             { "isar/+/intervention_needed", typeof(IsarInterventionNeededMessage) },
             { "isar/+/startup", typeof(IsarStartupMessage) },
+            { "isar/+/mission_queue", typeof(IsarQueueMessage) },
             { "sara/visualization_available", typeof(SaraInspectionResultMessage) },
             { "sara/inspection_record_available", typeof(SaraInspectionRecordMessage) },
             { "sara/analysis_result_available", typeof(SaraAnalysisResultMessage) },

@@ -1,6 +1,7 @@
 import { BatteryStatus } from './Battery'
 import { DocumentInfo } from './DocumentInfo'
-import { Installation, placeholderInstallation } from './Installation'
+import { Installation } from './Installation'
+import { Mission } from './Mission'
 import { Pose } from './Pose'
 
 export enum RobotType {
@@ -78,15 +79,9 @@ interface RobotTelemetry {
     batteryState: BatteryStatus
     pressureLevel: number
     pose: Pose
+    missionQueue: Mission[]
 }
-export const robotTelemetryPropsList = ['batteryLevel', 'batteryState', 'pressureLevel', 'pose']
-export const placeholderRobot: RobotWithoutTelemetry = {
-    id: 'placeholderRobotId',
-    currentInstallation: placeholderInstallation,
-    status: RobotStatus.Busy,
-    deprecated: false,
-    type: RobotType.Robot,
-}
+export const robotTelemetryPropsList = ['batteryLevel', 'batteryState', 'pressureLevel', 'pose', 'missionQueue']
 
 enum RobotCapabilitiesEnum {
     stored_mission = 'stored_mission',
@@ -113,5 +108,5 @@ export interface RobotPropertyUpdate {
 export interface RobotTelemetryPropertyUpdate {
     robotId: string
     telemetryName: keyof RobotTelemetry
-    telemetryValue: number | BatteryStatus | Pose
+    telemetryValue: number | BatteryStatus | Pose | Mission[]
 }

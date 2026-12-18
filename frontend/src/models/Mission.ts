@@ -1,5 +1,5 @@
 import { InspectionArea } from './InspectionArea'
-import { RobotWithoutTelemetry, placeholderRobot } from './Robot'
+import { RobotWithoutTelemetry } from './Robot'
 import { Task } from './Task'
 
 export enum MissionStatus {
@@ -42,23 +42,4 @@ export interface Mission {
     endTime?: Date
     estimatedTaskDuration?: number
     tasks: Task[]
-}
-
-export const placeholderMission: Mission = {
-    id: 'placeholderId',
-    name: 'placeholderMission',
-    missionId: 'placeholderMissionId',
-    robot: placeholderRobot,
-    installationCode: 'placeholderInstallationCode',
-    inspectionArea: {
-        id: 'placeholderInspectionAreaId',
-        inspectionAreaName: 'placeholderInspectionArea',
-        plantName: 'placeholderPlantName',
-        plantCode: 'placeholderPlantCode',
-        installationCode: 'placeholderInstallationCode',
-    },
-    status: MissionStatus.Queued,
-    isCompleted: false,
-    creationTime: new Date(),
-    tasks: [],
 }

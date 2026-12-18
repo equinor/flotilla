@@ -15,11 +15,14 @@ import { MissionSchedulingTable } from './MissionSchedulingComponents/MissionSch
 import { ScheduleMissionDialog } from './MissionSchedulingComponents/ScheduleMissionDialogs'
 import { PageContent, PageBackground } from 'components/Styles/StyledComponents'
 import { useLanguageContext } from 'contexts/LanguageContext'
+import { useAllRobotQueues } from 'hooks/useRobotTelemetry'
 
 export const MissionSchedulingPage = () => {
     const { installation } = useContext(InstallationContext)
     const { TranslateText } = useLanguageContext()
-    const { ongoingMissions, missionQueue } = useMissionsContext()
+    const { ongoingMissions } = useMissionsContext()
+    const { enabledRobots } = useAssetContext()
+    const allRobotQueues = useAllRobotQueues(enabledRobots)
     const { installationInspectionAreas } = useAssetContext()
     const { missionDefinitions: allMissionDefinitions } = useMissionDefinitionsContext()
     const missionDefinitions = allMissionDefinitions.filter((mission) => !mission.isAdHoc)
@@ -36,7 +39,7 @@ export const MissionSchedulingPage = () => {
         setSelectedInspectionArea(clickedInspectionArea)
     }
 
-    const isScheduled = (mission: MissionDefinition) => missionQueue.map((m) => m.missionId).includes(mission.id)
+    const isScheduled = (mission: MissionDefinition) => allRobotQueues.map((m) => m.missionId).includes(mission.id)
     const isOngoing = (mission: MissionDefinition) => ongoingMissions.map((m) => m.missionId).includes(mission.id)
 
     const closeDialog = () => {

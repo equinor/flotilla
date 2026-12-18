@@ -147,7 +147,6 @@ const MissionControlPlaceholderCard = () => {
         <MissionControlCardStyle>
             <OngoingMissionControlCardStyle>
                 <RobotCardPlaceholder />
-                <OngoingMissionPlaceholderCard />
             </OngoingMissionControlCardStyle>
         </MissionControlCardStyle>
     )

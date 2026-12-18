@@ -10,10 +10,3 @@ export interface Installation {
     installationCode: string
     relevantDataViews: DataViewName[]
 }
-
-export const placeholderInstallation: Installation = {
-    id: 'placeholderInstallationId',
-    name: 'placeholderInstallationName',
-    installationCode: 'placeholderInstallationCode',
-    relevantDataViews: [],
-}

@@ -7,7 +7,6 @@ import { MissionDefinition } from 'models/MissionDefinition'
 import { Icons } from 'utils/icons'
 import { useAssetContext } from 'contexts/AssetContext'
 import { StyledAutoComplete, StyledButton, StyledDialog } from 'components/Styles/StyledComponents'
-import { useMissionsContext } from 'contexts/MissionRunsContext'
 import { useAlertContext } from 'contexts/AlertContext'
 import { InspectionAreaVerificationDialog } from 'components/Displays/InspectionAreaVerificationDialogs/InspectionAreaVerificationDialog'
 import {
@@ -54,7 +53,6 @@ interface IProps {
 export const ScheduleMissionDialog = (props: IProps) => {
     const { TranslateText } = useLanguageContext()
     const { enabledRobots } = useAssetContext()
-    const { setLoadingRobotMissionSet } = useMissionsContext()
     const { setBanner } = useAlertContext()
     const [isInspectionAreaVerificationDialogOpen, setIsInspectionAreaVerificationDialogOpen] = useState<boolean>(false)
     const [verificationDialogType, setVerificationDialogType] = useState<InspectionAreaDialogType | null>(null)
@@ -95,16 +93,6 @@ export const ScheduleMissionDialog = (props: IProps) => {
             backendApi.scheduleMissionDefinition(mission.id, selectedRobot.id).catch((e) => {
                 const errorMessage = TranslateText('Failed to schedule mission') + ` '${mission.name}'. ${e.message}`
                 setBanner(errorMessage, 'error')
-                setLoadingRobotMissionSet((currentSet: Set<string>) => {
-                    const updatedSet: Set<string> = new Set(currentSet)
-                    updatedSet.delete(String(mission.name + selectedRobot.id))
-                    return updatedSet
-                })
-            })
-            setLoadingRobotMissionSet((currentSet: Set<string>) => {
-                const updatedSet: Set<string> = new Set(currentSet)
-                updatedSet.add(String(mission.name + selectedRobot.id))
-                return updatedSet
             })
         })
 

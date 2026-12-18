@@ -10,22 +10,8 @@ import { AuthContext } from './AuthContext'
 import { InstallationContext } from './InstallationContext'
 import { useOnPageVisible } from 'hooks/usePageVisibility'
 
-const upsertMissionList = (list: Mission[], mission: Mission) => {
-    const newMissionList = [...list]
-    const i = newMissionList.findIndex((e) => e.id === mission.id)
-    if (i > -1) newMissionList[i] = mission
-    else newMissionList.push(mission)
-    return newMissionList.sort((a, b) =>
-        a.creationTime === b.creationTime ? 0 : a.creationTime > b.creationTime ? 1 : -1
-    )
-}
 interface IMissionRunsContext {
     ongoingMissions: Mission[]
-    missionQueue: Mission[]
-    loadingRobotMissionSet: Set<string>
-    setLoadingRobotMissionSet: (
-        newLoadingRobotMissionSet: Set<string> | ((mission: Set<string>) => Set<string>)
-    ) => void
 }
 
 interface Props {
@@ -34,22 +20,9 @@ interface Props {
 
 const defaultMissionRunsContext: IMissionRunsContext = {
     ongoingMissions: [],
-    missionQueue: [],
-    loadingRobotMissionSet: new Set(),
-    setLoadingRobotMissionSet: () => {},
 }
 
 const MissionRunsContext = createContext<IMissionRunsContext>(defaultMissionRunsContext)
-
-const updateQueueIfMissionAlreadyQueued = (oldQueue: Mission[], updatedMission: Mission) => {
-    const existingMissionIndex = oldQueue.findIndex((m) => m.id === updatedMission.id)
-    if (existingMissionIndex !== -1) {
-        // If the mission is already in the queue
-        if (updatedMission.status !== MissionStatus.Queued) oldQueue.splice(existingMissionIndex, 1)
-        else oldQueue[existingMissionIndex] = updatedMission
-    }
-    return oldQueue
-}
 
 const anyRemainingTasks = (mission: Mission) =>
     !mission.tasks.every((t) => t.status !== TaskStatus.InProgress && t.status !== TaskStatus.NotStarted)
@@ -77,8 +50,6 @@ const updateOngoingMissionsWithUpdatedMission = (oldMissionList: Mission[], upda
 
 const useMissionRuns = (): IMissionRunsContext => {
     const [ongoingMissions, setOngoingMissions] = useState<Mission[]>([])
-    const [missionQueue, setMissionQueue] = useState<Mission[]>([])
-    const [loadingRobotMissionSet, setLoadingRobotMissionSet] = useState<Set<string>>(new Set())
     const { registerEvent, connectionReady } = useSignalRContext()
     const { TranslateText } = useLanguageContext()
     const { setBanner } = useAlertContext()
@@ -99,20 +70,9 @@ const useMissionRuns = (): IMissionRunsContext => {
     useEffect(() => {
         if (!connectionReady) return
         return unsubscribeAll([
-            registerEvent(SignalREventLabels.missionRunCreated, (username: string, message: string) => {
-                const newMission: Mission = JSON.parse(message)
-                setMissionQueue((oldQueue) => {
-                    const missionQueueCopy = upsertMissionList(oldQueue, newMission)
-                    return [...missionQueueCopy]
-                })
-            }),
             registerEvent(SignalREventLabels.missionRunUpdated, (username: string, message: string) => {
                 const updatedMission: Mission = JSON.parse(message)
 
-                setMissionQueue((oldQueue) => {
-                    const oldQueueCopy = [...oldQueue]
-                    return updateQueueIfMissionAlreadyQueued(oldQueueCopy, updatedMission)
-                })
                 setOngoingMissions((oldMissionList) => {
                     const oldMissionListCopy = [...oldMissionList]
                     return updateOngoingMissionsWithUpdatedMission(oldMissionListCopy, updatedMission)
@@ -125,12 +85,6 @@ const useMissionRuns = (): IMissionRunsContext => {
                     const ongoingIndex = oldMissionListCopy.findIndex((m) => m.id === deletedMission.id)
                     if (ongoingIndex !== -1) oldMissionListCopy.splice(ongoingIndex, 1) // Remove deleted mission
                     return oldMissionListCopy
-                })
-                setMissionQueue((missions) => {
-                    const oldQueueCopy = [...missions]
-                    const queueIndex = oldQueueCopy.findIndex((m) => m.id === deletedMission.id)
-                    if (queueIndex !== -1) oldQueueCopy.splice(queueIndex, 1) // Remove deleted mission
-                    return oldQueueCopy
                 })
             }),
         ])
@@ -153,18 +107,6 @@ const useMissionRuns = (): IMissionRunsContext => {
                 onFetchError()
                 setOngoingMissions([])
             })
-
-        fetchMissionRuns({
-            installationCode: installation.installationCode,
-            statuses: [MissionStatus.Queued],
-            pageSize: 100,
-            orderBy: 'CreationTime',
-        })
-            .then((queue) => setMissionQueue(queue ?? []))
-            .catch(() => {
-                onFetchError()
-                setMissionQueue([])
-            })
     }
 
     useEffect(() => {
@@ -184,28 +126,15 @@ const useMissionRuns = (): IMissionRunsContext => {
         () => ongoingMissions.filter((m) => m.installationCode === installation.installationCode),
         [ongoingMissions, installation.installationCode]
     )
-    const filteredMissionQueue = useMemo(
-        () => missionQueue.filter((m) => m.inspectionArea.installationCode === installation.installationCode),
-        [missionQueue, installation.installationCode]
-    )
 
     return {
         ongoingMissions: filteredOngoingMissions,
-        missionQueue: filteredMissionQueue,
-        loadingRobotMissionSet,
-        setLoadingRobotMissionSet,
     }
 }
 
 export const MissionRunsProvider: FC<Props> = ({ children }) => {
-    const { ongoingMissions, missionQueue, loadingRobotMissionSet, setLoadingRobotMissionSet } = useMissionRuns()
-    return (
-        <MissionRunsContext.Provider
-            value={{ ongoingMissions, missionQueue, loadingRobotMissionSet, setLoadingRobotMissionSet }}
-        >
-            {children}
-        </MissionRunsContext.Provider>
-    )
+    const { ongoingMissions } = useMissionRuns()
+    return <MissionRunsContext.Provider value={{ ongoingMissions }}>{children}</MissionRunsContext.Provider>
 }
 
 export const useMissionsContext = () => useContext(MissionRunsContext)

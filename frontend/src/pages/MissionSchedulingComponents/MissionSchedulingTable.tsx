@@ -16,6 +16,8 @@ import { phone_width } from 'utils/constants'
 import { InstallationContext } from 'contexts/InstallationContext'
 import { StyledTableCell, StyledTableRow } from 'components/Styles/StyledComponents'
 import { useMissionsContext } from 'contexts/MissionRunsContext'
+import { useAllRobotQueues } from 'hooks/useRobotTelemetry'
+import { Mission } from 'models/Mission'
 
 const StyledIcon = styled(Icon)`
     display: flex;
@@ -96,18 +98,18 @@ const HideColumnsOnSmallScreen = styled.div`
 interface IMissionRowProps {
     mission: MissionDefinition
     setMissions: (selectedMissions: MissionDefinition[]) => void
+    queuedMissions: Mission[]
+    scheduleButtonDisabled: boolean
 }
 
-const MissionRow = ({ mission, setMissions }: IMissionRowProps) => {
+const MissionRow = ({ mission, setMissions, queuedMissions, scheduleButtonDisabled }: IMissionRowProps) => {
     const { TranslateText } = useLanguageContext()
-    const { ongoingMissions, missionQueue } = useMissionsContext()
-    const { enabledRobots } = useAssetContext()
+    const { ongoingMissions } = useMissionsContext()
     const { installation } = useContext(InstallationContext)
     const navigate = useNavigate()
 
-    const isScheduled = missionQueue.map((m) => m.missionId).includes(mission.id)
+    const isScheduled = queuedMissions.map((m) => m.missionId).includes(mission.id)
     const isOngoing = ongoingMissions.map((m) => m.missionId).includes(mission.id)
-    const isScheduleButtonDisabled = enabledRobots.length === 0
 
     let status = <></>
     if (isOngoing) {
@@ -153,16 +155,16 @@ const MissionRow = ({ mission, setMissions }: IMissionRowProps) => {
             <Table.Cell id={Columns.AddToQueue}>
                 <Centered>
                     <Button
-                        style={{ width: isScheduleButtonDisabled ? '110px' : '' }}
+                        style={{ width: scheduleButtonDisabled ? '110px' : '' }}
                         variant="ghost_icon"
                         data-testid={`schedule-mission-${mission.id}`}
-                        disabled={isScheduleButtonDisabled}
+                        disabled={scheduleButtonDisabled}
                         onClick={() => {
                             setMissions([mission])
                         }}
                     >
                         <StyledIcon color={`${tokens.colors.interactive.focus.hex}`} name={Icons.Add} size={24} />
-                        {isScheduleButtonDisabled && <>{TranslateText('No robot available')}</>}
+                        {scheduleButtonDisabled && <>{TranslateText('No robot available')}</>}
                     </Button>
                 </Centered>
             </Table.Cell>
@@ -178,6 +180,8 @@ interface IProps {
 
 export const MissionSchedulingTable = ({ inspectionArea, missionDefinitions, setSelectedMissions }: IProps) => {
     const { TranslateText } = useLanguageContext()
+    const { enabledRobots } = useAssetContext()
+    const allRobotQueues = useAllRobotQueues(enabledRobots)
 
     return (
         <StyledTable id={FrontPageSectionId.InspectionTable}>
@@ -198,7 +202,13 @@ export const MissionSchedulingTable = ({ inspectionArea, missionDefinitions, set
                     </Table.Head>
                     <Table.Body style={{ backgroundColor: tokens.colors.ui.background__default.hex }}>
                         {missionDefinitions.sort(compareMissionDefinitions).map((mission) => (
-                            <MissionRow key={mission.id} mission={mission} setMissions={setSelectedMissions} />
+                            <MissionRow
+                                key={mission.id}
+                                mission={mission}
+                                setMissions={setSelectedMissions}
+                                queuedMissions={allRobotQueues}
+                                scheduleButtonDisabled={enabledRobots.length === 0}
+                            />
                         ))}
                     </Table.Body>
                 </Table>

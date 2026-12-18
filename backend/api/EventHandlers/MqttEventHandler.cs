@@ -114,6 +114,7 @@ namespace Api.EventHandlers
             SubscribeInOrder<IsarTaskMessage>(m => m.IsarId, OnIsarTaskUpdate);
             SubscribeInOrder<IsarMissionAbortedMessage>(m => m.IsarId, OnIsarMissionAborted);
             SubscribeInOrder<IsarStartupMessage>(m => m.IsarId, OnIsarStartup);
+            SubscribeInOrder<IsarQueueMessage>(m => m.IsarId, OnIsarQueue);
             _eventAggregatorSingletonService.Subscribe<IsarBatteryMessage>(OnIsarBatteryUpdate);
             _eventAggregatorSingletonService.Subscribe<IsarPressureMessage>(OnIsarPressureUpdate);
             _eventAggregatorSingletonService.Subscribe<IsarPoseMessage>(OnIsarPoseUpdate);
@@ -750,6 +751,54 @@ namespace Api.EventHandlers
                     RobotId = installationCodeAndId.Value.robotId,
                     TelemetryName = "pose",
                     TelemetryValue = pose,
+                }
+            );
+        }
+
+        private async Task<MissionRun?> GetCachedMissionRunById(string missionRunId)
+        {
+            if (
+                !_cache.TryGetValue(missionRunId, out MissionRun? cachedMission)
+                || cachedMission == null
+            )
+            {
+                var missionRun = await MissionRunService.ReadById(missionRunId);
+                var cacheEntryOptions = new MemoryCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1),
+                };
+                _cache.Set(missionRunId, missionRun, cacheEntryOptions);
+                cachedMission = missionRun;
+            }
+            return cachedMission;
+        }
+
+        private async Task OnIsarQueue(IsarQueueMessage isarQueue)
+        {
+            (string installationCode, string robotId)? installationCodeAndId =
+                await GetRobotInstallationCodeAndId(isarQueue.IsarId);
+
+            if (installationCodeAndId == null)
+                return;
+
+            var cachedMissions = (
+                await Task.WhenAll(
+                    isarQueue.MissionQueueIds.Select(async id => await GetCachedMissionRunById(id))
+                )
+            );
+            var missionQueue = cachedMissions
+                .Where(m => m != null)
+                .Select(m => new MissionRunResponse(m!))
+                .ToList();
+
+            await SignalRService.SendMessageAsync(
+                "Robot telemetry updated",
+                installationCodeAndId.Value.installationCode,
+                new UpdateRobotTelemetryMessage
+                {
+                    RobotId = installationCodeAndId.Value.robotId,
+                    TelemetryName = "missionQueue",
+                    TelemetryValue = missionQueue,
                 }
             );
         }
