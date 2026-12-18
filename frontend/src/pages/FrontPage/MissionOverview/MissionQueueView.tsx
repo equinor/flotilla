@@ -1,15 +1,15 @@
 import styled from 'styled-components'
-import { MissionQueueCard, PlaceholderMissionCard } from './MissionQueueCard'
-import { Mission, placeholderMission } from 'models/Mission'
+import { MissionQueueCard } from './MissionQueueCard'
+import { Mission } from 'models/Mission'
 import { useLanguageContext } from 'contexts/LanguageContext'
-import { useMissionsContext } from 'contexts/MissionRunsContext'
 import { useAlertContext } from 'contexts/AlertContext'
 import { RobotWithoutTelemetry } from 'models/Robot'
 import { tokens } from '@equinor/eds-tokens'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button, Dialog, Typography } from '@equinor/eds-core-react'
 import { StyledDialog } from 'components/Styles/StyledComponents'
 import { useBackendApi } from 'api/UseBackendApi'
+import { useRobotTelemetry } from 'hooks/useRobotTelemetry'
 
 const StyledMissionView = styled.div`
     display: flex;
@@ -33,15 +33,10 @@ const StyledWrapper = styled.div`
 
 export const RobotMissionQueueView = ({ robot }: { robot: RobotWithoutTelemetry }) => {
     const { TranslateText } = useLanguageContext()
-    const { missionQueue, ongoingMissions, loadingRobotMissionSet, setLoadingRobotMissionSet } = useMissionsContext()
+    const { robotQueue } = useRobotTelemetry(robot)
     const { setBanner } = useAlertContext()
     const [isdialogOpen, setIsDialogOpen] = useState(false)
 
-    const robotMissionQueue = missionQueue.filter((mission) => mission.robot.id === robot.id)
-    const robotOngoingMissions = ongoingMissions.filter((mission) => mission.robot.id === robot.id)
-    const robotLoadingMissions = Array.from(loadingRobotMissionSet).filter((robotMissionName) =>
-        robotMissionName.includes(robot.id)
-    )
     const backendApi = useBackendApi()
 
     const onDeleteMission = (mission: Mission) =>
@@ -61,31 +56,13 @@ export const RobotMissionQueueView = ({ robot }: { robot: RobotWithoutTelemetry 
         setIsDialogOpen(false)
     }
 
-    useEffect(() => {
-        setLoadingRobotMissionSet((currentLoadingNames) => {
-            const updatedLoadingMissionNames = new Set(currentLoadingNames)
-            robotMissionQueue.forEach((mission) => updatedLoadingMissionNames.delete(mission.name + robot.id))
-            robotOngoingMissions.forEach((mission) => updatedLoadingMissionNames.delete(mission.name + robot.id))
-            return updatedLoadingMissionNames
-        })
-    }, [missionQueue, ongoingMissions])
-
-    const missionQueueDisplay = robotMissionQueue.map((mission, index) => (
+    const missionQueueDisplay = robotQueue.map((mission, index) => (
         <MissionQueueCard key={mission.id} order={index + 1} mission={mission} onDeleteMission={onDeleteMission} />
     ))
 
-    const loadingQueueDisplay = (
-        <PlaceholderMissionCard
-            key={'placeholder'}
-            order={robotMissionQueue.length + 1}
-            mission={placeholderMission}
-            onDeleteMission={() => {}}
-        />
-    )
-
     return (
         <>
-            {(robotMissionQueue.length > 0 || robotLoadingMissions.length > 0) && (
+            {robotQueue.length > 0 && (
                 <StyledMissionView>
                     <StyledTitleAndButton>
                         <Typography variant="h5">{TranslateText('Queued Missions')}</Typography>
@@ -114,7 +91,6 @@ export const RobotMissionQueueView = ({ robot }: { robot: RobotWithoutTelemetry 
                         </StyledDialog>
                     </StyledTitleAndButton>
                     {missionQueueDisplay}
-                    {robotLoadingMissions.length > 0 && loadingQueueDisplay}
                 </StyledMissionView>
             )}
         </>

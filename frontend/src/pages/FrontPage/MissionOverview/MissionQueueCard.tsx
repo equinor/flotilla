@@ -1,4 +1,4 @@
-import { Button, Card, Dialog, Icon, Typography, DotProgress } from '@equinor/eds-core-react'
+import { Button, Card, Dialog, Icon, Typography } from '@equinor/eds-core-react'
 import { Mission } from 'models/Mission'
 import styled from 'styled-components'
 import { useNavigate } from 'react-router'
@@ -99,18 +99,6 @@ export const MissionQueueCard = ({ order, mission, onDeleteMission }: MissionQue
                 setConfirmDeleteDialogOpen={setConfirmDeleteDialogOpen}
                 onDeleteMission={onDeleteMission}
             />
-        </StyledMissionCard>
-    )
-}
-
-export const PlaceholderMissionCard = ({ order }: MissionQueueCardProps) => {
-    const fillColor = tokens.colors.infographic.primary__energy_red_21.hex
-    return (
-        <StyledMissionCard style={{ justifyContent: 'start' }}>
-            <CircularCard style={{ background: fillColor }}>
-                <Typography variant="body_short_bold">{order}</Typography>
-            </CircularCard>
-            <DotProgress size={48} color="primary" />
         </StyledMissionCard>
     )
 }

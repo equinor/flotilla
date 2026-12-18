@@ -10,9 +10,9 @@ import { useLanguageContext } from 'contexts/LanguageContext'
 import { Icons } from 'utils/icons'
 import { RobotWithoutTelemetry } from 'models/Robot'
 import { NoMissionReason } from 'utils/IsRobotReadyToRunMissions'
-import { useMissionsContext } from 'contexts/MissionRunsContext'
 import { useContext } from 'react'
 import { InstallationContext } from 'contexts/InstallationContext'
+import { useRobotTelemetry } from 'hooks/useRobotTelemetry'
 
 interface MissionProps {
     mission: Mission
@@ -24,13 +24,13 @@ interface MissionProps {
 }
 
 interface MissionQueueButtonViewProps {
-    robotId?: string
+    robot: RobotWithoutTelemetry
     isOpen?: boolean
     setIsOpen?: (isOpen: boolean | ((prev: boolean) => boolean)) => void
 }
 
 interface PlaceholderProps {
-    robot?: RobotWithoutTelemetry
+    robot: RobotWithoutTelemetry
     isOpen?: boolean
     setIsOpen?: (isOpen: boolean | ((prev: boolean) => boolean)) => void
 }
@@ -186,7 +186,7 @@ export const OngoingMissionCard = ({
                     missionStatus={missionStatus}
                 />
             </ControlButtonSpacing>
-            <MissionQueueButtonView robotId={mission.robot.id} isOpen={isOpen} setIsOpen={setIsOpen} />
+            <MissionQueueButtonView robot={mission.robot} isOpen={isOpen} setIsOpen={setIsOpen} />
         </StyledSmallScreenMissionCard>
     )
 
@@ -215,7 +215,7 @@ export const OngoingMissionCard = ({
                     {TranslateText('Open mission')}
                     <Icon name={Icons.RightCheveron} size={16} />
                 </StyledGhostButton>
-                <MissionQueueButtonView robotId={mission.robot.id} isOpen={isOpen} setIsOpen={setIsOpen} />
+                <MissionQueueButtonView robot={mission.robot} isOpen={isOpen} setIsOpen={setIsOpen} />
             </ControlButtonSpacing>
         </StyledLargeScreenMissionCard>
     )
@@ -253,7 +253,7 @@ export const OngoingReturnHomeMissionCard = ({ robot, isOpen, setIsOpen, isPause
                     missionStatus={missionStatus}
                 />
             </ControlButtonSpacing>
-            <MissionQueueButtonView robotId={robot.id} isOpen={isOpen} setIsOpen={setIsOpen} />
+            <MissionQueueButtonView robot={robot} isOpen={isOpen} setIsOpen={setIsOpen} />
         </StyledSmallScreenMissionCard>
     )
 
@@ -277,7 +277,7 @@ export const OngoingReturnHomeMissionCard = ({ robot, isOpen, setIsOpen, isPause
                 />
             </ControlButtonSpacing>
             <StyledBottomRightButtonWrapper>
-                <MissionQueueButtonView robotId={robot.id} isOpen={isOpen} setIsOpen={setIsOpen} />
+                <MissionQueueButtonView robot={robot} isOpen={isOpen} setIsOpen={setIsOpen} />
             </StyledBottomRightButtonWrapper>
         </StyledLargeScreenMissionCard>
     )
@@ -306,7 +306,7 @@ export const OngoingEmergencyMissionCard = ({ robot, isOpen, setIsOpen }: Ongoin
                     <MissionStatusDisplayWithHeader status={MissionStatus.Ongoing} />
                 </Midcontent>
             </ControlButtonSpacing>
-            <MissionQueueButtonView robotId={robot.id} isOpen={isOpen} setIsOpen={setIsOpen} />
+            <MissionQueueButtonView robot={robot} isOpen={isOpen} setIsOpen={setIsOpen} />
         </StyledSmallScreenMissionCard>
     )
 
@@ -323,7 +323,7 @@ export const OngoingEmergencyMissionCard = ({ robot, isOpen, setIsOpen }: Ongoin
                 </LeftSection>
             </ControlButtonSpacing>
             <StyledBottomRightButtonWrapper>
-                <MissionQueueButtonView robotId={robot.id} isOpen={isOpen} setIsOpen={setIsOpen} />
+                <MissionQueueButtonView robot={robot} isOpen={isOpen} setIsOpen={setIsOpen} />
             </StyledBottomRightButtonWrapper>
         </StyledLargeScreenMissionCard>
     )
@@ -345,19 +345,18 @@ export const OngoingMissionPlaceholderCard = ({ robot, isOpen, setIsOpen }: Plac
             <StyledWrapper>
                 {robot && <NoMissionReason robot={robot} />}
                 <StyledBottomRightButtonWrapper>
-                    <MissionQueueButtonView robotId={robot?.id} isOpen={isOpen} setIsOpen={setIsOpen} />
+                    <MissionQueueButtonView robot={robot} isOpen={isOpen} setIsOpen={setIsOpen} />
                 </StyledBottomRightButtonWrapper>
             </StyledWrapper>
         </StyledPlaceholder>
     )
 }
 
-const MissionQueueButtonView = ({ robotId, isOpen, setIsOpen }: MissionQueueButtonViewProps) => {
+const MissionQueueButtonView = ({ robot, isOpen, setIsOpen }: MissionQueueButtonViewProps) => {
     const { TranslateText } = useLanguageContext()
-    const { missionQueue } = useMissionsContext()
+    const { robotQueue } = useRobotTelemetry(robot)
 
-    const robotMissionQueue = missionQueue.filter((m) => m.robot.id === robotId)
-    const queueLength = robotMissionQueue.length
+    const queueLength = robotQueue.length
 
     const handleToggleMissionQueue = () => {
         if (setIsOpen) {

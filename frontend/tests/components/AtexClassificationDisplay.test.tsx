@@ -2,9 +2,10 @@ import { act } from 'react'
 import { createRoot, Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AtexClassificationDisplay } from 'components/Displays/RobotDisplays/AtexClassificationDisplay'
-import { RobotStatus, RobotType, placeholderRobot, robotAtexClassification } from 'models/Robot'
+import { RobotStatus, RobotType, RobotWithoutTelemetry, robotAtexClassification } from 'models/Robot'
 import { DashboardRobotInfo } from 'pages/DashboardPage/DashboardRobotInfo'
 import { LanguageProvider } from 'contexts/LanguageContext'
+import { Installation } from 'models/Installation'
 
 vi.mock('hooks/useRobotTelemetry', () => ({
     useRobotTelemetry: () => ({ robotPressureLevel: 0.2, robotBatteryLevel: 82 }),
@@ -62,6 +63,21 @@ test.each([
     expect(container.querySelector('[role="status"]')?.textContent).toBe(label)
     expect(container.textContent).toContain('EX-klassifisering')
 })
+
+const placeholderInstallation: Installation = {
+    id: 'placeholderInstallationId',
+    name: 'placeholderInstallationName',
+    installationCode: 'placeholderInstallationCode',
+    relevantDataViews: [],
+}
+
+const placeholderRobot: RobotWithoutTelemetry = {
+    id: 'placeholderRobotId',
+    currentInstallation: placeholderInstallation,
+    status: RobotStatus.Busy,
+    deprecated: false,
+    type: RobotType.Robot,
+}
 
 test('shows Taurob pressure separately and keeps only the classification when offline', () => {
     const robot = { ...placeholderRobot, type: RobotType.TaurobInspector }
