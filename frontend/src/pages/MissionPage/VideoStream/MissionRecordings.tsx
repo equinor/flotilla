@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Icon, Tooltip, Typography } from '@equinor/eds-core-react'
 import { help_outline } from '@equinor/eds-icons'
@@ -15,6 +15,7 @@ import { getRecordingTimestamp } from './recordingTime'
 import type { PlaybackTimestampStore } from './playbackTimestampStore'
 import { useLanguageContext } from 'contexts/LanguageContext'
 import { SignalREventLabels, useSignalRContext } from 'contexts/SignalRContext'
+import { recordingMetadataKey, recordingMetadataQuery } from './recordingMetadataQuery'
 
 const RecordingSection = styled.section`
     display: flex;
@@ -52,7 +53,10 @@ export const MissionRecordings = ({ mission, playbackTimestamps }: MissionRecord
     const { TranslateText } = useLanguageContext()
     const [cameraAspectRatios, setCameraAspectRatios] = useState<Record<string, number>>({})
     const [seekRequest, setSeekRequest] = useState<RecordingSeekRequest>()
-    const [playbackTimestamp, setPlaybackTimestamp] = useState<number>()
+    const missionStart = getRecordingTimestamp(mission.startTime)
+    const missionEnd = getRecordingTimestamp(mission.endTime)
+    const hasTimeline = missionStart !== undefined && missionEnd !== undefined && missionEnd > missionStart
+    const [playbackTimestamp, setPlaybackTimestamp] = useState(hasTimeline ? missionStart : undefined)
     const [playbackClock, setPlaybackClock] = useState<{ timestamp: number; startedAt: number }>()
     const [isVideoPlaying, setIsVideoPlaying] = useState(false)
     const players = useRef(new Map<string, RecordingPlayerControls>())
@@ -74,15 +78,24 @@ export const MissionRecordings = ({ mission, playbackTimestamps }: MissionRecord
             return data?.status === 'Ready' ? 600000 : 2000
         },
     })
-    const missionStart = getRecordingTimestamp(mission.startTime)
-    const missionEnd = getRecordingTimestamp(mission.endTime)
     const isPlaying = playbackClock !== undefined || isVideoPlaying
     const isForbidden = error instanceof ApiError && error.statusCode === 403
     const cameras = Object.values(recording?.cameras ?? {})
     const hasPlayableCamera = !isForbidden && cameras.some((camera) => camera.status === 'Ready')
+    const { data: metadata } = useQuery({
+        ...recordingMetadataQuery(saraApi, installationCode, missionId),
+        enabled: hasPlayableCamera,
+        refetchInterval: ({ state }) => {
+            if (state.error instanceof ApiError && state.error.statusCode < 500) return false
+            const missingReadyCamera = cameras.some(
+                ({ cameraId, status }) => status === 'Ready' && state.data?.cameras?.[cameraId]?.status !== 'Ready'
+            )
+            return missingReadyCamera ? 10000 : false
+        },
+    })
     const selectedTimestamp =
-        missionStart !== undefined && missionEnd !== undefined && missionEnd > missionStart
-            ? Math.max(missionStart, Math.min(missionEnd, playbackTimestamp ?? missionStart))
+        hasTimeline && playbackTimestamp !== undefined
+            ? Math.max(missionStart, Math.min(missionEnd, playbackTimestamp))
             : playbackTimestamp
 
     useEffect(() => {
@@ -95,10 +108,12 @@ export const MissionRecordings = ({ mission, playbackTimestamps }: MissionRecord
         if (!connectionReady) return
         return registerEvent(SignalREventLabels.missionRecordingReady, (_username: string, message: string) => {
             const { missionId: readyMissionId }: { missionId: string } = JSON.parse(message)
-            if (readyMissionId === missionId)
+            if (readyMissionId === missionId) {
                 queryClient.invalidateQueries({ queryKey: ['missionRecordings', missionId] })
+                queryClient.invalidateQueries({ queryKey: recordingMetadataKey(installationCode, missionId) })
+            }
         })
-    }, [registerEvent, connectionReady, queryClient, missionId])
+    }, [registerEvent, connectionReady, queryClient, installationCode, missionId])
 
     const seekRecordings = (request: RecordingSeekRequest) => {
         referenceCamera.current = undefined
@@ -108,7 +123,7 @@ export const MissionRecordings = ({ mission, playbackTimestamps }: MissionRecord
     }
 
     const playRecordings = () => {
-        if (missionStart === undefined || missionEnd === undefined || missionEnd <= missionStart) {
+        if (!hasTimeline) {
             players.current.forEach((player) => player.play())
             return
         }
@@ -127,22 +142,30 @@ export const MissionRecordings = ({ mission, playbackTimestamps }: MissionRecord
         players.current.forEach((player) => player.pause())
     }
 
-    const updatePlaybackTimestamp = () => {
-        if (playbackClock) return
-        setIsVideoPlaying(Array.from(players.current.values()).some((player) => player.isPlaying()))
-        let lastReferenceTimestamp: number | undefined
-        for (const [cameraKey, player] of players.current) {
-            const progress = player.getPlaybackProgress()
-            if (!progress) continue
-            if (progress.playing) {
+    const updatePlaybackTimestamp = useCallback(
+        (individualSeekCamera?: string) => {
+            if (playbackClock) return
+            setIsVideoPlaying(Array.from(players.current.values()).some((player) => player.isPlaying()))
+            const reference = individualSeekCamera ?? referenceCamera.current
+            let unmappedCamera: string | undefined
+            for (const [cameraKey, player] of players.current) {
+                const progress = player.getPlaybackProgress()
+                if (!progress?.playing) continue
+                if (progress.timestamp === undefined) {
+                    unmappedCamera ??= cameraKey
+                    continue
+                }
                 referenceCamera.current = cameraKey
                 setPlaybackTimestamp(progress.timestamp)
                 return
             }
-            if (cameraKey === referenceCamera.current) lastReferenceTimestamp = progress.timestamp
-        }
-        if (lastReferenceTimestamp !== undefined) setPlaybackTimestamp(lastReferenceTimestamp)
-    }
+            referenceCamera.current = unmappedCamera ?? reference
+            if (referenceCamera.current === undefined) return
+            const progress = players.current.get(referenceCamera.current)?.getPlaybackProgress()
+            if (progress) setPlaybackTimestamp(progress.timestamp)
+        },
+        [playbackClock]
+    )
 
     useEffect(() => {
         if (!playbackClock || missionEnd === undefined) return
@@ -205,6 +228,7 @@ export const MissionRecordings = ({ mission, playbackTimestamps }: MissionRecord
                                 installationCode={installationCode}
                                 missionId={missionId}
                                 camera={camera}
+                                timing={metadata?.cameras?.[camera.cameraId]}
                                 seekRequest={seekRequest}
                                 sharedPlaybackTimestamp={playbackClock ? playbackTimestamp : undefined}
                                 onPlaybackProgress={updatePlaybackTimestamp}

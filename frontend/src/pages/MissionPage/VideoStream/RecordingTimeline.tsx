@@ -93,7 +93,9 @@ export const RecordingTimeline = ({ mission, seekRequest, playbackTimestamp, onS
     return (
         <Timeline as="div" variant="body_long">
             <Typography variant="body_short" role="group" title="Time from mission start / total duration">
-                {formatRecordingTime(selectedTime)} / {formatRecordingTime(duration)}
+                {playbackTimestamp === undefined
+                    ? TranslateText('Mission time unavailable for this footage.')
+                    : `${formatRecordingTime(selectedTime)} / ${formatRecordingTime(duration)}`}
             </Typography>
             <SeekArea>
                 <SeekTrack $minimumWidth={markers.length * 40}>

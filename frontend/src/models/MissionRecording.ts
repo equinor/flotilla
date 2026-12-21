@@ -29,6 +29,19 @@ interface RecordingPoseSample {
 
 export interface MissionRecordingMetadata {
     poseSamples: RecordingPoseSample[]
+    cameras: Record<string, CameraRecordingTiming>
+}
+
+export interface CameraRecordingTiming {
+    status: string
+    preservesFrameTiming?: boolean | null
+    segmentTimings: RecordingSegmentTiming[]
+}
+
+interface RecordingSegmentTiming {
+    captureStartAt?: string | null
+    videoStartSeconds: number
+    durationSeconds: number
 }
 
 export interface RecordingSeekRequest {
