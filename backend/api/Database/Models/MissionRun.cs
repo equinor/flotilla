@@ -5,6 +5,24 @@ namespace Api.Database.Models
 {
     public class MissionRun : SortableRecord
     {
+        public MissionRun() { }
+
+        public MissionRun(MissionRun missionRun)
+        {
+            Id = Guid.NewGuid().ToString();
+            RobotMissionId = missionRun.RobotMissionId;
+            MissionId = missionRun.MissionId;
+            InstallationCode = missionRun.InstallationCode;
+            CreationTime = missionRun.CreationTime;
+            Robot = missionRun.Robot;
+            Tasks = [.. missionRun.Tasks.Select(t => new MissionTask(t))];
+            Description = missionRun.Description;
+            Comment = missionRun.Comment;
+            InspectionArea = missionRun.InspectionArea;
+            EstimatedTaskDuration = missionRun.EstimatedTaskDuration;
+            Name = missionRun.Name;
+        }
+
         private MissionStatus _status = MissionStatus.Queued;
 
         private IList<MissionTask> _tasks;
