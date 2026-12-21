@@ -96,6 +96,10 @@ namespace Api.EventHandlers
                 .ServiceProvider.GetRequiredService<ILastMissionRunService>();
         private IMissionRunService MissionRunService =>
             _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IMissionRunService>();
+        private IMissionSchedulingService MissionSchedulingService =>
+            _scopeFactory
+                .CreateScope()
+                .ServiceProvider.GetRequiredService<IMissionSchedulingService>();
         private IMissionTaskService MissionTaskService =>
             _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IMissionTaskService>();
         private IRobotService RobotService =>
@@ -870,30 +874,6 @@ namespace Api.EventHandlers
                 return;
             }
 
-            var queuedMissionRuns = await MissionRunService.ReadAll(
-                new MissionRunQueryStringParameters
-                {
-                    Statuses = [MissionStatus.Queued],
-                    RobotId = robot.Id,
-                    PageSize = 100,
-                }
-            );
-            foreach (var missionRun in queuedMissionRuns)
-            {
-                try
-                {
-                    await MissionRunService.Delete(missionRun.Id);
-                }
-                catch (Exception e)
-                {
-                    _logger.LogError(
-                        e,
-                        "Failed to delete queued mission run with id {MissionRunId}",
-                        missionRun.Id
-                    );
-                }
-            }
-
             _logger.LogInformation(
                 "Received ISAR restart event for robot {robotName} with ISAR id {isarId}.",
                 robot.Name,
@@ -901,53 +881,88 @@ namespace Api.EventHandlers
             );
 
             var missionToAbort = robot.CurrentMissionId;
-            if (missionToAbort == null)
+            if (missionToAbort != null)
             {
                 _logger.LogInformation(
-                    "Robot {robotName} with ISAR id {isarId} has no ongoing mission. No action required.",
+                    "Robot {robotName} with ISAR id {isarId} has an ongoing mission. Aborting mission.",
                     robot.Name,
                     robot.IsarId
                 );
-                return;
+                try
+                {
+                    var missionRun = await MissionRunService.UpdateAbortedMission(
+                        robot.Id,
+                        missionToAbort,
+                        "Isar restarted during mission"
+                    );
+
+                    _logger.LogInformation(
+                        "Mission with id '{Id}' was aborted for robot '{RobotName}' due to ISAR restart",
+                        missionRun.Id,
+                        robot.Name
+                    );
+                }
+                catch (RobotNotFoundException)
+                {
+                    _logger.LogWarning(
+                        "Could not find robot with id {RobotId} when attempting to abort mission '{MissionToAbort}' due to isar restart",
+                        robot.Id,
+                        missionToAbort
+                    );
+                }
+                catch (MissionRunNotFoundException)
+                {
+                    _logger.LogWarning(
+                        "Could not find mission with id {MissionToAbort} when attempting to abort mission due to isar restart",
+                        missionToAbort
+                    );
+                }
+                catch (Exception e)
+                {
+                    _logger.LogError(
+                        "An unhandled exception occured when attempting to abort mission with id {MissionToAbort} on robot {RobotId} due to isar restart. Error message: {StackTrace}",
+                        missionToAbort,
+                        robot.Id,
+                        e.StackTrace
+                    );
+                }
             }
 
-            try
+            var queuedMissionRuns = await MissionRunService.ReadAll(
+                new MissionRunQueryStringParameters
+                {
+                    Statuses = [MissionStatus.Queued],
+                    RobotId = robot.Id,
+                    PageSize = 100,
+                    OrderBy = "CreationTime",
+                }
+            );
+            foreach (var missionRun in queuedMissionRuns)
             {
-                var missionRun = await MissionRunService.UpdateAbortedMission(
-                    robot.Id,
-                    missionToAbort,
-                    "Isar restarted during mission"
-                );
-
-                _logger.LogInformation(
-                    "Mission with id '{Id}' was aborted for robot '{RobotName}' due to ISAR restart",
-                    missionRun.Id,
-                    robot.Name
-                );
-            }
-            catch (RobotNotFoundException)
-            {
-                _logger.LogWarning(
-                    "Could not find robot with id {RobotId} when attempting to abort mission '{MissionToAbort}' due to isar restart",
-                    robot.Id,
-                    missionToAbort
-                );
-            }
-            catch (MissionRunNotFoundException)
-            {
-                _logger.LogWarning(
-                    "Could not find mission with id {MissionToAbort} when attempting to abort mission due to isar restart",
-                    missionToAbort
-                );
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(
-                    "An unhandled exception occured when attempting to abort mission with id {MissionToAbort} on robot {RobotId} due to isar restart. Error message: {StackTrace}",
-                    missionToAbort,
-                    robot.Id,
-                    e.StackTrace
-                );
+                try
+                {
+                    await MissionRunService.Delete(missionRun.Id);
+                    var error = await MissionSchedulingService.CreateAndScheduleMissionRun(
+                        robot,
+                        new MissionRun(missionRun)
+                    );
+                    if (error != null)
+                    {
+                        _logger.LogError(
+                            "Failed to create and schedule mission run for robot {RobotId}: {Error}",
+                            robot.Id,
+                            error
+                        );
+                    }
+                }
+                catch (Exception e)
+                {
+                    _logger.LogError(
+                        e,
+                        "Failed to delete and reschedule queued mission run with id {MissionRunId}",
+                        missionRun.Id
+                    );
+                }
             }
         }
 
