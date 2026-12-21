@@ -1,4 +1,4 @@
-import { Ref, useImperativeHandle, useState } from 'react'
+import { Ref, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Icon, Menu, Typography } from '@equinor/eds-core-react'
 import { tokens } from '@equinor/eds-tokens'
@@ -7,9 +7,14 @@ import { useLanguageContext } from 'contexts/LanguageContext'
 import styled from 'styled-components'
 import { Icons } from 'utils/icons'
 import { ApiError } from 'api/ApiError'
-import { CameraRecording, MissionRecordingAccess, RecordingSeekRequest } from 'models/MissionRecording'
+import {
+    CameraRecording,
+    CameraRecordingTiming,
+    MissionRecordingAccess,
+    RecordingSeekRequest,
+} from 'models/MissionRecording'
 import { useRecordingPlayback } from './useRecordingPlayback'
-import { getRecordingTimestamp } from './recordingTime'
+import { createRecordingTimeMap, getMissionTimestamp } from './recordingTime'
 import { CameraViewport, DEFAULT_CAMERA_ASPECT_RATIO } from './CameraLayout'
 
 // Renew playback access one minute before expiry to allow time for the request.
@@ -76,7 +81,7 @@ export interface RecordingPlayerControls {
     play: () => void
     pause: () => void
     isPlaying: () => boolean
-    getPlaybackProgress: () => { timestamp: number; playing: boolean } | undefined
+    getPlaybackProgress: () => { timestamp: number | undefined; playing: boolean } | undefined
 }
 
 interface RecordingPlayerProps {
@@ -84,9 +89,10 @@ interface RecordingPlayerProps {
     installationCode: string
     missionId: string
     camera: CameraRecording
+    timing?: CameraRecordingTiming
     seekRequest: RecordingSeekRequest | undefined
     sharedPlaybackTimestamp: number | undefined
-    onPlaybackProgress: () => void
+    onPlaybackProgress: (individualSeekCamera?: string) => void
     onAspectRatioChange: (aspectRatio: number) => void
 }
 
@@ -95,6 +101,7 @@ export const RecordingPlayer = ({
     installationCode,
     missionId,
     camera,
+    timing,
     seekRequest,
     sharedPlaybackTimestamp,
     onPlaybackProgress,
@@ -121,11 +128,17 @@ export const RecordingPlayer = ({
         },
         refetchIntervalInBackground: true,
     })
-    const { videoRef, seekMessage, playbackFailed, reportPlaybackError, pausePlayback, missingStartTime } =
-        useRecordingPlayback(playbackAccess?.playbackUrl, camera.firstFrameAt, seekRequest, sharedPlaybackTimestamp)
+    const timeMap = useMemo(() => createRecordingTimeMap(camera.firstFrameAt, timing), [camera.firstFrameAt, timing])
+    const { videoRef, seekMessage, playbackFailed, reportPlaybackError, pausePlayback, isIndividualSeek } =
+        useRecordingPlayback(playbackAccess?.playbackUrl, timeMap, seekRequest, sharedPlaybackTimestamp)
     const playbackUnavailable = isError || playbackFailed
     const unavailableMessage = playbackUnavailable ? 'Recording unavailable.' : seekMessage
-    const recordingStart = getRecordingTimestamp(camera.firstFrameAt)
+    const timingNotice =
+        timeMap.segments.length > 0
+            ? undefined
+            : timeMap.approximateStart === undefined
+              ? 'Recording start time unavailable; use individual video controls.'
+              : 'Approximate alignment; recording interruptions may affect timing.'
 
     useImperativeHandle(
         ref,
@@ -143,16 +156,21 @@ export const RecordingPlayer = ({
             },
             getPlaybackProgress: () => {
                 const video = videoRef.current
-                if (!video || unavailableMessage || video.error || video.seeking || recordingStart === undefined) return
+                if (!video || unavailableMessage || video.error || video.seeking) return
                 if (video.readyState < HTMLMediaElement.HAVE_METADATA) return
+                const timestamp = getMissionTimestamp(timeMap, video.currentTime, video.ended)
                 return {
-                    timestamp: recordingStart + video.currentTime * 1000,
+                    timestamp,
                     playing: !video.paused && !video.ended,
                 }
             },
         }),
-        [unavailableMessage, videoRef, pausePlayback, recordingStart]
+        [unavailableMessage, videoRef, pausePlayback, timeMap]
     )
+
+    useEffect(() => {
+        onPlaybackProgress()
+    }, [onPlaybackProgress, timeMap])
 
     return (
         <Player>
@@ -179,9 +197,7 @@ export const RecordingPlayer = ({
                     </>
                 )}
             </PlayerToolbar>
-            {missingStartTime && (
-                <Typography>Recording start time unavailable; use individual video controls.</Typography>
-            )}
+            {timingNotice && <Typography>{TranslateText(timingNotice)}</Typography>}
             <CameraViewport $aspectRatio={videoAspectRatio}>
                 <video
                     ref={videoRef}
@@ -189,11 +205,11 @@ export const RecordingPlayer = ({
                     preload="metadata"
                     style={{ visibility: unavailableMessage ? 'hidden' : undefined }}
                     onError={reportPlaybackError}
-                    onTimeUpdate={onPlaybackProgress}
-                    onPlay={onPlaybackProgress}
-                    onPause={onPlaybackProgress}
-                    onEnded={onPlaybackProgress}
-                    onSeeked={onPlaybackProgress}
+                    onTimeUpdate={() => onPlaybackProgress()}
+                    onPlay={() => onPlaybackProgress()}
+                    onPause={() => onPlaybackProgress()}
+                    onEnded={() => onPlaybackProgress()}
+                    onSeeked={() => onPlaybackProgress(isIndividualSeek() ? camera.key : undefined)}
                     onLoadedMetadata={(event) => {
                         const { videoWidth, videoHeight } = event.currentTarget
                         if (videoWidth > 0 && videoHeight > 0) {
