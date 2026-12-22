@@ -395,6 +395,40 @@ namespace Api.Migrations
                     b.ToTable("Robots");
                 });
 
+            modelBuilder.Entity("Api.Database.Models.TaskDefinition", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<string[]>("AnalysisTypes")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("MissionDefinitionId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SensorType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TagId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<float?>("VideoDuration")
+                        .HasColumnType("real");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MissionDefinitionId");
+
+                    b.ToTable("TaskDefinitions");
+                });
+
             modelBuilder.Entity("Api.Database.Models.UserInfo", b =>
                 {
                     b.Property<string>("Id")
@@ -545,244 +579,11 @@ namespace Api.Migrations
                                 .HasForeignKey("MissionDefinitionId");
                         });
 
-                    b.OwnsMany("Api.Database.Models.TaskDefinition", "Tasks", b1 =>
-                        {
-                            b1.Property<string>("MissionDefinitionId")
-                                .HasColumnType("text");
-
-                            b1.Property<int>("Index")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("integer");
-
-                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Index"));
-
-                            b1.PrimitiveCollection<string[]>("AnalysisTypes")
-                                .IsRequired()
-                                .HasColumnType("text[]");
-
-                            b1.Property<string>("Description")
-                                .HasMaxLength(500)
-                                .HasColumnType("character varying(500)");
-
-                            b1.Property<string>("SensorType")
-                                .IsRequired()
-                                .HasColumnType("text");
-
-                            b1.Property<string>("TagId")
-                                .HasMaxLength(200)
-                                .HasColumnType("character varying(200)");
-
-                            b1.Property<float?>("VideoDuration")
-                                .HasColumnType("real");
-
-                            b1.HasKey("MissionDefinitionId", "Index");
-
-                            b1.ToTable("TaskDefinition");
-
-                            b1.WithOwner()
-                                .HasForeignKey("MissionDefinitionId");
-
-                            b1.OwnsOne("Api.Database.Models.AcousticInspectionMetadata", "AcousticInspectionMetadata", b2 =>
-                                {
-                                    b2.Property<string>("TaskDefinitionMissionDefinitionId")
-                                        .HasColumnType("text");
-
-                                    b2.Property<int>("TaskDefinitionIndex")
-                                        .HasColumnType("integer");
-
-                                    b2.Property<string>("DetectionType")
-                                        .IsRequired()
-                                        .HasColumnType("text");
-
-                                    b2.Property<float>("FrequencyFrom")
-                                        .HasColumnType("real");
-
-                                    b2.Property<float>("FrequencyTo")
-                                        .HasColumnType("real");
-
-                                    b2.Property<float>("SnrValueThreshold")
-                                        .HasColumnType("real");
-
-                                    b2.HasKey("TaskDefinitionMissionDefinitionId", "TaskDefinitionIndex");
-
-                                    b2.ToTable("TaskDefinition");
-
-                                    b2.WithOwner()
-                                        .HasForeignKey("TaskDefinitionMissionDefinitionId", "TaskDefinitionIndex");
-
-                                    b2.OwnsOne("Api.Database.Models.Roi", "Roi", b3 =>
-                                        {
-                                            b3.Property<string>("AcousticInspectionMetadataTaskDefinitionMissionDefinitionId")
-                                                .HasColumnType("text");
-
-                                            b3.Property<int>("AcousticInspectionMetadataTaskDefinitionIndex")
-                                                .HasColumnType("integer");
-
-                                            b3.Property<int>("Height")
-                                                .HasColumnType("integer");
-
-                                            b3.Property<int>("Width")
-                                                .HasColumnType("integer");
-
-                                            b3.Property<int>("X")
-                                                .HasColumnType("integer");
-
-                                            b3.Property<int>("Y")
-                                                .HasColumnType("integer");
-
-                                            b3.HasKey("AcousticInspectionMetadataTaskDefinitionMissionDefinitionId", "AcousticInspectionMetadataTaskDefinitionIndex");
-
-                                            b3.ToTable("TaskDefinition");
-
-                                            b3.WithOwner()
-                                                .HasForeignKey("AcousticInspectionMetadataTaskDefinitionMissionDefinitionId", "AcousticInspectionMetadataTaskDefinitionIndex");
-                                        });
-
-                                    b2.Navigation("Roi");
-                                });
-
-                            b1.OwnsOne("Api.Database.Models.Pose", "RobotPose", b2 =>
-                                {
-                                    b2.Property<string>("TaskDefinitionMissionDefinitionId")
-                                        .HasColumnType("text");
-
-                                    b2.Property<int>("TaskDefinitionIndex")
-                                        .HasColumnType("integer");
-
-                                    b2.HasKey("TaskDefinitionMissionDefinitionId", "TaskDefinitionIndex");
-
-                                    b2.ToTable("TaskDefinition");
-
-                                    b2.WithOwner()
-                                        .HasForeignKey("TaskDefinitionMissionDefinitionId", "TaskDefinitionIndex");
-
-                                    b2.OwnsOne("Api.Database.Models.Orientation", "Orientation", b3 =>
-                                        {
-                                            b3.Property<string>("PoseTaskDefinitionMissionDefinitionId")
-                                                .HasColumnType("text");
-
-                                            b3.Property<int>("PoseTaskDefinitionIndex")
-                                                .HasColumnType("integer");
-
-                                            b3.Property<float>("W")
-                                                .HasColumnType("real");
-
-                                            b3.Property<float>("X")
-                                                .HasColumnType("real");
-
-                                            b3.Property<float>("Y")
-                                                .HasColumnType("real");
-
-                                            b3.Property<float>("Z")
-                                                .HasColumnType("real");
-
-                                            b3.HasKey("PoseTaskDefinitionMissionDefinitionId", "PoseTaskDefinitionIndex");
-
-                                            b3.ToTable("TaskDefinition");
-
-                                            b3.WithOwner()
-                                                .HasForeignKey("PoseTaskDefinitionMissionDefinitionId", "PoseTaskDefinitionIndex");
-                                        });
-
-                                    b2.OwnsOne("Api.Database.Models.Position", "Position", b3 =>
-                                        {
-                                            b3.Property<string>("PoseTaskDefinitionMissionDefinitionId")
-                                                .HasColumnType("text");
-
-                                            b3.Property<int>("PoseTaskDefinitionIndex")
-                                                .HasColumnType("integer");
-
-                                            b3.Property<float>("X")
-                                                .HasColumnType("real");
-
-                                            b3.Property<float>("Y")
-                                                .HasColumnType("real");
-
-                                            b3.Property<float>("Z")
-                                                .HasColumnType("real");
-
-                                            b3.HasKey("PoseTaskDefinitionMissionDefinitionId", "PoseTaskDefinitionIndex");
-
-                                            b3.ToTable("TaskDefinition");
-
-                                            b3.WithOwner()
-                                                .HasForeignKey("PoseTaskDefinitionMissionDefinitionId", "PoseTaskDefinitionIndex");
-                                        });
-
-                                    b2.Navigation("Orientation")
-                                        .IsRequired();
-
-                                    b2.Navigation("Position")
-                                        .IsRequired();
-                                });
-
-                            b1.OwnsOne("Api.Database.Models.Position", "TargetPosition", b2 =>
-                                {
-                                    b2.Property<string>("TaskDefinitionMissionDefinitionId")
-                                        .HasColumnType("text");
-
-                                    b2.Property<int>("TaskDefinitionIndex")
-                                        .HasColumnType("integer");
-
-                                    b2.Property<float>("X")
-                                        .HasColumnType("real");
-
-                                    b2.Property<float>("Y")
-                                        .HasColumnType("real");
-
-                                    b2.Property<float>("Z")
-                                        .HasColumnType("real");
-
-                                    b2.HasKey("TaskDefinitionMissionDefinitionId", "TaskDefinitionIndex");
-
-                                    b2.ToTable("TaskDefinition");
-
-                                    b2.WithOwner()
-                                        .HasForeignKey("TaskDefinitionMissionDefinitionId", "TaskDefinitionIndex");
-                                });
-
-                            b1.OwnsOne("Api.Services.Models.IsarZoomDescription", "ZoomDescription", b2 =>
-                                {
-                                    b2.Property<string>("TaskDefinitionMissionDefinitionId")
-                                        .HasColumnType("text");
-
-                                    b2.Property<int>("TaskDefinitionIndex")
-                                        .HasColumnType("integer");
-
-                                    b2.Property<double>("ObjectHeight")
-                                        .HasColumnType("double precision")
-                                        .HasJsonPropertyName("objectHeight");
-
-                                    b2.Property<double>("ObjectWidth")
-                                        .HasColumnType("double precision")
-                                        .HasJsonPropertyName("objectWidth");
-
-                                    b2.HasKey("TaskDefinitionMissionDefinitionId", "TaskDefinitionIndex");
-
-                                    b2.ToTable("TaskDefinition");
-
-                                    b2.WithOwner()
-                                        .HasForeignKey("TaskDefinitionMissionDefinitionId", "TaskDefinitionIndex");
-                                });
-
-                            b1.Navigation("AcousticInspectionMetadata");
-
-                            b1.Navigation("RobotPose")
-                                .IsRequired();
-
-                            b1.Navigation("TargetPosition")
-                                .IsRequired();
-
-                            b1.Navigation("ZoomDescription");
-                        });
-
                     b.Navigation("AutoScheduleFrequency");
 
                     b.Navigation("InspectionArea");
 
                     b.Navigation("LastSuccessfulRun");
-
-                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("Api.Database.Models.MissionRun", b =>
@@ -1035,6 +836,190 @@ namespace Api.Migrations
                     b.Navigation("CurrentInstallation");
 
                     b.Navigation("Documentation");
+                });
+
+            modelBuilder.Entity("Api.Database.Models.TaskDefinition", b =>
+                {
+                    b.HasOne("Api.Database.Models.MissionDefinition", null)
+                        .WithMany("Tasks")
+                        .HasForeignKey("MissionDefinitionId");
+
+                    b.OwnsOne("Api.Database.Models.AcousticInspectionMetadata", "AcousticInspectionMetadata", b1 =>
+                        {
+                            b1.Property<string>("TaskDefinitionId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("DetectionType")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<float>("FrequencyFrom")
+                                .HasColumnType("real");
+
+                            b1.Property<float>("FrequencyTo")
+                                .HasColumnType("real");
+
+                            b1.Property<float>("SnrValueThreshold")
+                                .HasColumnType("real");
+
+                            b1.HasKey("TaskDefinitionId");
+
+                            b1.ToTable("TaskDefinitions");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TaskDefinitionId");
+
+                            b1.OwnsOne("Api.Database.Models.Roi", "Roi", b2 =>
+                                {
+                                    b2.Property<string>("AcousticInspectionMetadataTaskDefinitionId")
+                                        .HasColumnType("text");
+
+                                    b2.Property<int>("Height")
+                                        .HasColumnType("integer");
+
+                                    b2.Property<int>("Width")
+                                        .HasColumnType("integer");
+
+                                    b2.Property<int>("X")
+                                        .HasColumnType("integer");
+
+                                    b2.Property<int>("Y")
+                                        .HasColumnType("integer");
+
+                                    b2.HasKey("AcousticInspectionMetadataTaskDefinitionId");
+
+                                    b2.ToTable("TaskDefinitions");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("AcousticInspectionMetadataTaskDefinitionId");
+                                });
+
+                            b1.Navigation("Roi");
+                        });
+
+                    b.OwnsOne("Api.Database.Models.Pose", "RobotPose", b1 =>
+                        {
+                            b1.Property<string>("TaskDefinitionId")
+                                .HasColumnType("text");
+
+                            b1.HasKey("TaskDefinitionId");
+
+                            b1.ToTable("TaskDefinitions");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TaskDefinitionId");
+
+                            b1.OwnsOne("Api.Database.Models.Orientation", "Orientation", b2 =>
+                                {
+                                    b2.Property<string>("PoseTaskDefinitionId")
+                                        .HasColumnType("text");
+
+                                    b2.Property<float>("W")
+                                        .HasColumnType("real");
+
+                                    b2.Property<float>("X")
+                                        .HasColumnType("real");
+
+                                    b2.Property<float>("Y")
+                                        .HasColumnType("real");
+
+                                    b2.Property<float>("Z")
+                                        .HasColumnType("real");
+
+                                    b2.HasKey("PoseTaskDefinitionId");
+
+                                    b2.ToTable("TaskDefinitions");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("PoseTaskDefinitionId");
+                                });
+
+                            b1.OwnsOne("Api.Database.Models.Position", "Position", b2 =>
+                                {
+                                    b2.Property<string>("PoseTaskDefinitionId")
+                                        .HasColumnType("text");
+
+                                    b2.Property<float>("X")
+                                        .HasColumnType("real");
+
+                                    b2.Property<float>("Y")
+                                        .HasColumnType("real");
+
+                                    b2.Property<float>("Z")
+                                        .HasColumnType("real");
+
+                                    b2.HasKey("PoseTaskDefinitionId");
+
+                                    b2.ToTable("TaskDefinitions");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("PoseTaskDefinitionId");
+                                });
+
+                            b1.Navigation("Orientation")
+                                .IsRequired();
+
+                            b1.Navigation("Position")
+                                .IsRequired();
+                        });
+
+                    b.OwnsOne("Api.Database.Models.Position", "TargetPosition", b1 =>
+                        {
+                            b1.Property<string>("TaskDefinitionId")
+                                .HasColumnType("text");
+
+                            b1.Property<float>("X")
+                                .HasColumnType("real");
+
+                            b1.Property<float>("Y")
+                                .HasColumnType("real");
+
+                            b1.Property<float>("Z")
+                                .HasColumnType("real");
+
+                            b1.HasKey("TaskDefinitionId");
+
+                            b1.ToTable("TaskDefinitions");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TaskDefinitionId");
+                        });
+
+                    b.OwnsOne("Api.Services.Models.IsarZoomDescription", "ZoomDescription", b1 =>
+                        {
+                            b1.Property<string>("TaskDefinitionId")
+                                .HasColumnType("text");
+
+                            b1.Property<double>("ObjectHeight")
+                                .HasColumnType("double precision")
+                                .HasJsonPropertyName("objectHeight");
+
+                            b1.Property<double>("ObjectWidth")
+                                .HasColumnType("double precision")
+                                .HasJsonPropertyName("objectWidth");
+
+                            b1.HasKey("TaskDefinitionId");
+
+                            b1.ToTable("TaskDefinitions");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TaskDefinitionId");
+                        });
+
+                    b.Navigation("AcousticInspectionMetadata");
+
+                    b.Navigation("RobotPose")
+                        .IsRequired();
+
+                    b.Navigation("TargetPosition")
+                        .IsRequired();
+
+                    b.Navigation("ZoomDescription");
+                });
+
+            modelBuilder.Entity("Api.Database.Models.MissionDefinition", b =>
+                {
+                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("Api.Database.Models.MissionRun", b =>

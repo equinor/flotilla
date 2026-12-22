@@ -11,18 +11,6 @@ namespace Api.Controllers.Models
         public TaskQuery() { }
 
 #nullable enable
-        public TaskQuery(TaskDefinition def)
-        {
-            TagId = def.TagId;
-            Description = def.Description;
-            RobotPose = def.RobotPose;
-            TargetPosition = def.TargetPosition;
-            ZoomDescription = def.ZoomDescription;
-            SensorType = def.SensorType;
-            AnalysisTypes = def.AnalysisTypes;
-            VideoDuration = def.VideoDuration;
-            AcousticInspectionMetadata = def.AcousticInspectionMetadata;
-        }
 
         public string? TagId { get; set; }
 

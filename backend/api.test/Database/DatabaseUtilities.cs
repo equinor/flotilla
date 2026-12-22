@@ -39,7 +39,7 @@ namespace Api.Test.Database
                 Status = missionStatus,
                 CreationTime = DateTime.UtcNow,
                 InspectionArea = missionDefinition.InspectionArea,
-                Tasks = [.. missionDefinition.Tasks.Select((t) => t.ToMissionRunTask())],
+                Tasks = [.. missionDefinition.Tasks.Select((t, i) => t.ToMissionRunTask(i))],
                 InstallationCode = missionDefinition.InstallationCode,
             };
 

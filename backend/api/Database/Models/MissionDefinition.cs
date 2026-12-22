@@ -15,7 +15,7 @@ namespace Api.Database.Models
         [Required]
         public List<TaskDefinition> Tasks
         {
-            get => _tasks != null ? [.. _tasks.OrderBy(t => t.Index)] : [];
+            get => _tasks != null ? [.. _tasks] : [];
             set => _tasks = value;
         }
 

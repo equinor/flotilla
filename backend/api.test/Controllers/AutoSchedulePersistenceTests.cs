@@ -43,7 +43,7 @@ namespace Api.Test.Controllers
                 [
                     new TaskDefinition
                     {
-                        Index = 1,
+                        Id = Guid.NewGuid().ToString(),
                         RobotPose = new Pose(),
                         TargetPosition = new Position(),
                         SensorType = SensorType.Image,
