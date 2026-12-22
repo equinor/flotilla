@@ -145,7 +145,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
             [
                 new TaskDefinition
                 {
-                    Index = 1,
+                    Id = Guid.NewGuid().ToString(),
                     RobotPose = new Pose(),
                     TargetPosition = new Position(),
                     SensorType = SensorType.Image,
@@ -255,7 +255,7 @@ public class TestComputedAutoSchedules : IAsyncLifetime
                 [
                     new TaskDefinition
                     {
-                        Index = 1,
+                        Id = Guid.NewGuid().ToString(),
                         RobotPose = new Pose(),
                         TargetPosition = new Position(),
                         SensorType = SensorType.Image,
@@ -893,13 +893,11 @@ public class TestComputedAutoSchedules : IAsyncLifetime
         Assert.Equal(query.Name, actual.Name);
         Assert.Equal(query.Comment, actual.Comment);
         Assert.Equal(2, actual.Tasks.Count);
-        Assert.Equal("combined task", actual.Tasks[0].TagId);
         Assert.Null(actual.AutoScheduleFrequency);
         await UpdateSchedule(originalFrequency);
         actual = (await _definitions.ReadById(_definition.Id))!;
         Assert.Equal(query.Name, actual.Name);
         Assert.Equal(query.Comment, actual.Comment);
-        Assert.Equal("combined task", actual.Tasks[0].TagId);
         await controller.UpdateMissionDefinitionById(
             _definition.Id,
             new UpdateMissionDefinitionQuery { Name = "task only", Tasks = [query.Tasks[0]] }

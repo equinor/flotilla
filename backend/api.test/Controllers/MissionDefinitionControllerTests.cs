@@ -67,8 +67,7 @@ namespace Api.Test.Controllers
                     SensorType = SensorType.Image,
                     AnalysisTypes = [AnalysisType.Fencilla],
                     RobotPose = new Pose(11, 11, 11, 0, 0, 0, 1),
-                },
-                1
+                }
             );
             var missionDefinition = new MissionDefinition
             {
@@ -293,8 +292,7 @@ namespace Api.Test.Controllers
                             SensorType = SensorType.Image,
                             AnalysisTypes = [AnalysisType.Fencilla],
                             RobotPose = new Pose(),
-                        },
-                        1
+                        }
                     ),
                 ],
                 writeToDatabase: true
@@ -378,8 +376,7 @@ namespace Api.Test.Controllers
                             SensorType = SensorType.Image,
                             AnalysisTypes = [AnalysisType.Fencilla],
                             RobotPose = new Pose(),
-                        },
-                        1
+                        }
                     ),
                 ],
                 writeToDatabase: true
@@ -446,8 +443,7 @@ namespace Api.Test.Controllers
                             SensorType = SensorType.Image,
                             AnalysisTypes = [AnalysisType.Fencilla],
                             RobotPose = new Pose(),
-                        },
-                        1
+                        }
                     ),
                 ],
                 writeToDatabase: true
@@ -694,8 +690,7 @@ namespace Api.Test.Controllers
                             SensorType = SensorType.Image,
                             AnalysisTypes = [AnalysisType.Fencilla],
                             RobotPose = new Pose(),
-                        },
-                        1
+                        }
                     ),
                 ],
                 writeToDatabase: true

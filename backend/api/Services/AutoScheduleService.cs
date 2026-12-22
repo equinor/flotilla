@@ -357,7 +357,7 @@ namespace Api.Services
                 RobotMissionId = definition.RobotMissionId,
                 Status = MissionStatus.Queued,
                 CreationTime = now.UtcDateTime,
-                Tasks = [.. definition.Tasks.Select(t => t.ToMissionRunTask())],
+                Tasks = [.. definition.Tasks.Select((t, i) => t.ToMissionRunTask(i))],
                 InstallationCode = definition.InstallationCode,
                 InspectionArea = definition.InspectionArea,
             };

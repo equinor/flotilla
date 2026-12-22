@@ -17,6 +17,7 @@ namespace Api.Database.Context
         public DbSet<MissionRun> MissionRuns => Set<MissionRun>();
         public DbSet<MissionTask> MissionTasks => Set<MissionTask>();
         public DbSet<MissionDefinition> MissionDefinitions => Set<MissionDefinition>();
+        public DbSet<TaskDefinition> TaskDefinitions => Set<TaskDefinition>();
         public DbSet<AutoScheduleSkip> AutoScheduleSkips => Set<AutoScheduleSkip>();
         public DbSet<Plant> Plants => Set<Plant>();
         public DbSet<Installation> Installations => Set<Installation>();
@@ -39,22 +40,6 @@ namespace Api.Database.Context
                     }
                 );
             });
-
-            modelBuilder
-                .Entity<MissionDefinition>()
-                .OwnsMany(
-                    p => p.Tasks,
-                    tasks =>
-                    {
-                        tasks.WithOwner();
-                        tasks.HasKey("MissionDefinitionId", "Index");
-                        // HaveConversion<string>() convention does not apply to collection elements; must be explicit
-                        tasks
-                            .PrimitiveCollection(t => t.AnalysisTypes)
-                            .ElementType()
-                            .HasConversion<string>();
-                    }
-                );
 
             // Store enum arrays as text[] — HaveConversion<string>() does not cover collection elements
             modelBuilder
@@ -91,6 +76,12 @@ namespace Api.Database.Context
                 .IsUnique();
             modelBuilder.Entity<Plant>().HasIndex(a => new { a.PlantCode }).IsUnique();
             modelBuilder.Entity<Robot>().HasIndex(r => r.IsarId).IsUnique();
+
+            modelBuilder
+                .Entity<TaskDefinition>()
+                .PrimitiveCollection(t => t.AnalysisTypes)
+                .ElementType()
+                .HasConversion<string>();
 
             modelBuilder
                 .Entity<InspectionArea>()

@@ -176,7 +176,7 @@ namespace Api.Controllers
                 return BadRequest("A mission definition must contain at least one task");
 
             var missionTasks = customMissionQuery
-                .Tasks.Select((task, index) => new TaskDefinition(task, index + 1))
+                .Tasks.Select((task) => new TaskDefinition(task))
                 .ToList();
 
             var inspectionAreaForMission = customMissionQuery.RobotMissionId is not null
@@ -273,7 +273,7 @@ namespace Api.Controllers
                 missionDefinition.Tasks =
                 [
                     .. missionDefinitionQuery.Tasks.Select(
-                        (taskQuery, index) => new TaskDefinition(taskQuery, index + 1)
+                        (taskQuery) => new TaskDefinition(taskQuery)
                     ),
                 ];
                 var inspectionAreaForMission =

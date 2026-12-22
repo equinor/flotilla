@@ -86,7 +86,7 @@ namespace Api.Test.Services
                 [
                     new TaskDefinition
                     {
-                        Index = 1,
+                        Id = Guid.NewGuid().ToString(),
                         RobotPose = new Pose(),
                         TargetPosition = new Position(),
                     },

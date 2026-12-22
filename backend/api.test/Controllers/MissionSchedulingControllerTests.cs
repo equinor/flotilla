@@ -66,6 +66,7 @@ namespace Api.Test.Controllers
             );
             TaskDefinition task = new()
             {
+                Id = Guid.NewGuid().ToString(),
                 TagId = "dummy tag id 1",
                 Description = "dummy task 1",
                 RobotPose = new Pose(),
@@ -128,6 +129,7 @@ namespace Api.Test.Controllers
             );
             TaskDefinition task = new()
             {
+                Id = Guid.NewGuid().ToString(),
                 TagId = "dummy tag id 1",
                 Description = "dummy task 1",
                 RobotPose = new Pose(),
@@ -238,6 +240,7 @@ namespace Api.Test.Controllers
 
             TaskDefinition task = new()
             {
+                Id = Guid.NewGuid().ToString(),
                 TagId = "dummy tag id 1",
                 Description = "dummy task 1",
                 RobotPose = new Pose(),
@@ -317,6 +320,7 @@ namespace Api.Test.Controllers
             var missionId = Guid.NewGuid().ToString();
             TaskDefinition task1 = new()
             {
+                Id = Guid.NewGuid().ToString(),
                 TagId = "dummy tag id 1",
                 Description = "dummy task 1",
                 RobotPose = new Pose(),
@@ -409,6 +413,7 @@ namespace Api.Test.Controllers
             var missionId = Guid.NewGuid().ToString();
             TaskDefinition task1 = new()
             {
+                Id = Guid.NewGuid().ToString(),
                 TagId = "dummy tag id 1",
                 Description = "dummy task 1",
                 RobotPose = new Pose(),

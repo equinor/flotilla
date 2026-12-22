@@ -59,14 +59,14 @@ namespace Api.Test.Services.Models
         {
             var def = new TaskDefinition
             {
-                Index = 0,
+                Id = System.Guid.NewGuid().ToString(),
                 RobotPose = new Pose(),
                 TargetPosition = new Position(0, 0, 0),
                 SensorType = SensorType.Image,
                 AnalysisTypes = [AnalysisType.Fencilla],
             };
 
-            var task = def.ToMissionRunTask();
+            var task = def.ToMissionRunTask(0);
 
             Assert.Equal([AnalysisType.Fencilla], task.AnalysisTypes);
         }

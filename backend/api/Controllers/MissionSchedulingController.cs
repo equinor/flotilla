@@ -165,7 +165,7 @@ namespace Api.Controllers
                 RobotMissionId = missionDefinition.RobotMissionId,
                 Status = MissionStatus.Queued,
                 CreationTime = DateTime.UtcNow,
-                Tasks = [.. missionDefinition.Tasks.Select((t) => t.ToMissionRunTask())],
+                Tasks = [.. missionDefinition.Tasks.Select((t, i) => t.ToMissionRunTask(i))],
                 InstallationCode = missionDefinition.InstallationCode,
                 InspectionArea = missionDefinition.InspectionArea,
             };
