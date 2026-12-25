@@ -7,7 +7,7 @@ import {
 } from 'components/Displays/MissionDisplays/MissionStatusDisplay'
 import { MissionRestartButton } from 'components/Displays/MissionButtons/MissionRestartButton'
 import { TaskStatus } from 'models/Task'
-import { useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { formatDateTime } from 'utils/StringFormatting'
 import { useContext } from 'react'
 import { InstallationContext } from 'contexts/InstallationContext'
@@ -33,7 +33,6 @@ const MissionEndTimeDisplay = ({ mission }: MissionProps) => {
 }
 
 export const HistoricMissionCard = ({ mission }: MissionProps) => {
-    const navigate = useNavigate()
     const { installation } = useContext(InstallationContext)
 
     const missionHasFailedTasks = mission.tasks.some(
@@ -49,7 +48,7 @@ export const HistoricMissionCard = ({ mission }: MissionProps) => {
                 <MissionStatusDisplay status={mission.status} />
             </Table.Cell>
             <Table.Cell id={InspectionTableColumns.Name}>
-                <Typography link onClick={() => navigate(`/${installation.installationCode}/mission/${mission.id}`)}>
+                <Typography link as={Link} to={`/${installation.installationCode}/mission/${mission.id}`}>
                     {mission.name}
                 </Typography>
             </Table.Cell>
@@ -67,7 +66,6 @@ export const HistoricMissionCard = ({ mission }: MissionProps) => {
 }
 
 export const SimpleHistoricMissionCard = ({ mission }: MissionProps) => {
-    const navigate = useNavigate()
     const { installation } = useContext(InstallationContext)
 
     return (
@@ -76,10 +74,7 @@ export const SimpleHistoricMissionCard = ({ mission }: MissionProps) => {
                 <MissionStatusDisplay status={mission.status} />
             </Table.Cell>
             <Table.Cell id={InspectionTableColumns.Name}>
-                <Typography
-                    link
-                    onClick={() => navigate(`/${installation.installationCode}/mission-simple?id=${mission.id}`)}
-                >
+                <Typography link as={Link} to={`/${installation.installationCode}/mission-simple?id=${mission.id}`}>
                     {mission.name}
                 </Typography>
             </Table.Cell>

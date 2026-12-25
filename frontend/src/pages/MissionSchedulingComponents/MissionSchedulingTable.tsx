@@ -4,7 +4,7 @@ import { useLanguageContext } from 'contexts/LanguageContext'
 import { InspectionArea } from 'models/InspectionArea'
 import { tokens } from '@equinor/eds-tokens'
 import { AnalysisType, MissionDefinition } from 'models/MissionDefinition'
-import { useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { Icons } from 'utils/icons'
 import { compareMissionDefinitions } from './InspectionUtilities'
 import { formatDateTime } from 'utils/StringFormatting'
@@ -106,7 +106,6 @@ const MissionRow = ({ mission, setMissions, queuedMissions, scheduleButtonDisabl
     const { TranslateText } = useLanguageContext()
     const { ongoingMissions } = useMissionsContext()
     const { installation } = useContext(InstallationContext)
-    const navigate = useNavigate()
 
     const isScheduled = queuedMissions.map((m) => m.missionId).includes(mission.id)
     const isOngoing = ongoingMissions.map((m) => m.missionId).includes(mission.id)
@@ -139,10 +138,7 @@ const MissionRow = ({ mission, setMissions, queuedMissions, scheduleButtonDisabl
     return (
         <StyledTableRow key={mission.id}>
             <Table.Cell id={Columns.Name}>
-                <Typography
-                    link
-                    onClick={() => navigate(`/${installation.installationCode}/missiondefinition/${mission.id}`)}
-                >
+                <Typography link as={Link} to={`/${installation.installationCode}/missiondefinition/${mission.id}`}>
                     {mission.name}
                 </Typography>
             </Table.Cell>

@@ -5,7 +5,13 @@ import { MissionDefinition } from 'models/MissionDefinition'
 import { LanguageProvider } from 'contexts/LanguageContext'
 import { MissionSchedulingTable } from 'pages/MissionSchedulingComponents/MissionSchedulingTable'
 
-vi.mock('react-router', () => ({ useNavigate: () => vi.fn() }))
+vi.mock('react-router', async () => {
+    const { createElement } = await import('react')
+    return {
+        Link: ({ to, children, ...props }: { to: string; children?: React.ReactNode }) =>
+            createElement('a', { href: to, ...props }, children),
+    }
+})
 vi.mock('contexts/AssetContext', () => ({
     useAssetContext: () => ({ enabledRobots: [] }),
 }))
