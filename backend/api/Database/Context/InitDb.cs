@@ -293,9 +293,9 @@ namespace Api.Database.Context
                         ? northernLightsTaskLocations
                         : kaarstoTaskLocations;
 
-                foreach (var (task, index) in mission.Tasks.Select((t, i) => (t, i)))
+                foreach (var task in mission.Tasks)
                 {
-                    var location = locations[(missionIndex + index - 1) % locations.Length];
+                    var location = locations[(missionIndex + task.Index - 1) % locations.Length];
                     task.RobotPose = new Pose { Position = new Position(location.RobotPosition) };
                     task.TargetPosition = new Position(location.TargetPosition);
                 }
@@ -445,7 +445,7 @@ namespace Api.Database.Context
         {
             return new TaskDefinition
             {
-                Id = Guid.NewGuid().ToString(),
+                Index = index,
                 TagId = scenario.TagId,
                 Description = scenario.Description,
                 RobotPose = new Pose(),

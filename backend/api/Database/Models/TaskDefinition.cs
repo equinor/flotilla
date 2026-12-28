@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Api.Controllers.Models;
 using Api.Services.Models;
-
+using Microsoft.EntityFrameworkCore;
 #pragma warning disable CS8618
 namespace Api.Database.Models
 {
@@ -15,13 +15,14 @@ namespace Api.Database.Models
         CO2,
     }
 
+    [Owned]
     public class TaskDefinition
     {
         public TaskDefinition() { }
 
-        public TaskDefinition(TaskQuery taskQuery)
+        public TaskDefinition(TaskQuery taskQuery, int index)
         {
-            Id = Guid.NewGuid().ToString();
+            Index = index;
             TagId = taskQuery.TagId;
             Description = taskQuery.Description;
             RobotPose = taskQuery.RobotPose;
@@ -33,9 +34,7 @@ namespace Api.Database.Models
             AcousticInspectionMetadata = taskQuery.AcousticInspectionMetadata;
         }
 
-        [Key]
-        [Required]
-        public string Id { get; set; }
+        public int Index { get; set; }
 
         [MaxLength(200)]
         public string? TagId { get; set; }
@@ -59,11 +58,11 @@ namespace Api.Database.Models
 
         public AcousticInspectionMetadata? AcousticInspectionMetadata { get; set; }
 
-        public MissionTask ToMissionRunTask(int index)
+        public MissionTask ToMissionRunTask()
         {
             return new MissionTask
             {
-                TaskOrder = index,
+                TaskOrder = this.Index,
                 TagId = this.TagId,
                 Description = this.Description,
                 RobotPose = this.RobotPose,
