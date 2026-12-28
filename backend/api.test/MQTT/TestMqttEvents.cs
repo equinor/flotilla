@@ -226,7 +226,8 @@ namespace Api.Test.MQTT
                     SensorType = SensorType.Image,
                     AnalysisTypes = [AnalysisType.Fencilla],
                     RobotPose = new Pose(11, 11, 11, 0, 0, 0, 1),
-                }
+                },
+                1
             );
             var missionDefinition = await DatabaseUtilities.NewMissionDefinition(
                 id: null,
@@ -589,7 +590,8 @@ namespace Api.Test.MQTT
                     SensorType = SensorType.Image,
                     AnalysisTypes = [AnalysisType.Fencilla],
                     RobotPose = new Pose(11, 11, 11, 0, 0, 0, 1),
-                }
+                },
+                1
             );
             var missionDefinition = await DatabaseUtilities.NewMissionDefinition(
                 id: null,
@@ -651,7 +653,8 @@ namespace Api.Test.MQTT
                     SensorType = SensorType.Image,
                     AnalysisTypes = [AnalysisType.Fencilla],
                     RobotPose = new Pose(11, 11, 11, 0, 0, 0, 1),
-                }
+                },
+                1
             );
             var missionDefinition = await DatabaseUtilities.NewMissionDefinition(
                 id: null,
@@ -720,7 +723,8 @@ namespace Api.Test.MQTT
                     SensorType = SensorType.Image,
                     AnalysisTypes = [AnalysisType.Fencilla],
                     RobotPose = new Pose(11, 11, 11, 0, 0, 0, 1),
-                }
+                },
+                1
             );
             var missionDefinition = await DatabaseUtilities.NewMissionDefinition(
                 id: null,
